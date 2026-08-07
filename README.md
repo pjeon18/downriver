@@ -1,5 +1,8 @@
 # DOWNRIVER
 
+**Play it: https://pjeon18.github.io/downriver/** — press CO-OP to mint an
+invite link and build the canyon with a friend.
+
 A slow conquest of a canyon, one platform at a time. Third-person exploration /
 survival / base-building prototype: push downstream through a low-poly river
 canyon, harvest the rare gravel landings, and bolt a platform road to the wall
