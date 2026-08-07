@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DOWNRIVER</title>
+</head>
+<body>
+  <div id="app"></div>
+
+  <!-- top-left: the trail sign -->
+  <div class="hud sign" id="sign">
+    <div class="dial" id="dial"><div class="dial-dot" id="dialDot"></div></div>
+    <div class="sign-text">
+      <div class="sign-day" id="signDay">DAY 1</div>
+      <div class="sign-dist" id="signDist">12 m downstream</div>
+      <div class="sign-charter otext" id="signCharter"></div>
+    </div>
+  </div>
+
+  <!-- bottom-right: co-op -->
+  <button class="coop-btn" id="coopBtn">CO-OP</button>
+
+  <!-- top-center: banner + toasts -->
+  <div class="banner" id="banner"></div>
+  <div class="toasts" id="toasts"></div>
+
+  <!-- bottom-left: vitals + key hints (rows built by hud.js with pixel sprites) -->
+  <div class="hud vitals" id="vitals"></div>
+  <div class="hud hints" id="hints"></div>
+
+  <!-- sling reticle -->
+  <div class="reticle" id="reticle"></div>
+
+  <!-- H: what's-what labels for every HUD element -->
+  <div class="ui-guide" id="uiGuide">
+    <div class="gl" style="left:250px; top:30px">&#8592; your journey — day, metres downstream, best run</div>
+    <div class="gl" style="left:250px; top:58px">&#8592; time-of-day dial (sun sets, torches matter)</div>
+    <div class="gl" style="left:252px; top:116px">&#8592; health — one notch &#8776; 10</div>
+    <div class="gl" style="left:252px; top:147px">&#8592; stamina — sprint · jump · swing · swim</div>
+    <div class="gl" style="left:252px; top:178px">&#8592; food — keep it fed or health drains</div>
+    <div class="gl center" style="bottom:152px">tools &amp; builds below — keys 1–9 · chevron opens the stash (E)</div>
+    <div class="gl" style="right:100px; bottom:66px">play with a friend &#8594;</div>
+  </div>
+
+  <!-- bottom-center hotbar -->
+  <div class="hotbar-label" id="hotbarLabel"></div>
+  <div class="hotbar-wrap">
+    <div class="hotbar" id="hotbar"></div>
+    <button class="inv-toggle" id="invToggle" title="stash (E)">
+      <svg viewBox="0 0 24 24" width="14" height="14"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+
+  <!-- right side inventory / stash panel -->
+  <div class="inv-panel" id="invPanel">
+    <div class="inv-head">STASH</div>
+    <div class="inv-mats" id="invMats"></div>
+    <div class="inv-sub">QUEUE</div>
+    <div class="inv-queue" id="invQueue"></div>
+    <div class="inv-sub">CRAFT <span class="inv-note" id="craftNote"></span></div>
+    <div class="inv-craft" id="invCraft"></div>
+  </div>
+
+  <!-- cursor tooltip -->
+  <div class="cursor-tip" id="cursorTip">
+    <div class="tip-card">
+      <div class="tip-name" id="tipName"></div>
+      <div class="tip-hint" id="tipHint"></div>
+      <div class="tip-bar"><div class="tip-fill" id="tipFill"></div></div>
+    </div>
+  </div>
+
+  <!-- death / wash overlay -->
+  <div class="fade" id="fade"></div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
