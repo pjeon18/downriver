@@ -52,6 +52,8 @@ export const K = {
   CRAFTS: {
     plank: { name: "PLANK", cost: { wood: 3 }, secs: 45 },
     pick2: { name: "PICKAXE II", cost: { stone: 6, plank: 2 }, secs: 90, once: true },
+    flintedge: { name: "FLINT EDGE", cost: { flint: 2, wood: 1 }, secs: 30, once: true },
+    grilled: { name: "GRILLED FISH", cost: { fish: 1 }, secs: 20, station: "camp" },
   },
   MINE_SOFT: 1.6,        // seconds, pickaxe I
   MINE_SOFT_2: 0.8,      // pickaxe II
@@ -59,7 +61,7 @@ export const K = {
   CHOP_STAGE: 1.2,
   ROCK_STAGE: 1.4,
   BUSH_TIME: 0.8,
-  RESPAWN: { tree: 90, rock: 75, bush: 60 }, // seconds, wall-clock
+  RESPAWN: { tree: 90, rock: 75, bush: 60, clay: 120, flint: 150 }, // seconds, wall-clock
 
   DAY_LEN: 600, // seconds per full day/night cycle (advances only while playing)
 };
@@ -68,8 +70,12 @@ export const ITEMS = {
   wood: { name: "WOOD" },
   stone: { name: "STONE" },
   plank: { name: "PLANK" },
+  clay: { name: "CLAY" },
+  flint: { name: "FLINT" },
   berry: { name: "BERRY", eat: { food: 26, hp: 4 } },
   fish: { name: "FISH", eat: { food: 38, hp: 6 } },
+  grilled: { name: "GRILLED FISH", eat: { food: 62, hp: 10 } },
+  tooth: { name: "MAW TOOTH" },
 };
 
 // hotbar definition (fixed slots; counts/costs resolved live)
@@ -93,7 +99,9 @@ function defaults() {
     hotbar: 0,
     inv: { wood: 4, stone: 0, plank: 0, berry: 2 },
     hp: 100, stam: 100, food: 100,
-    pick2: false,
+    pick2: false, flintEdge: false,
+    learned: new Set(),       // tutorial hints retire after the first success
+    maw: { dead: false },     // the canyon's boss
     player: { x: -12, y: K.BANK_TOP, z: 12 },
     checkpoint: { x: -12, y: K.BANK_TOP, z: 12 },
     visited: [true, false, false],
@@ -126,6 +134,13 @@ G.dead = false;
 G.dirty = false;        // needs save
 
 export function key(gy, gz) { return gy + "," + gz; }
+
+// tutorial text shows until the deed is first done
+export function knows(k) { return G.learned.has(k); }
+export function learn(k) {
+  if (!G.learned.has(k)) { G.learned.add(k); G.dirty = true; }
+}
+export function hintOnce(k, text) { return knows(k) ? "" : text; }
 
 export function isLanding(z) {
   return K.LANDINGS.findIndex((l) => z >= l.z0 && z <= l.z1);
@@ -165,6 +180,8 @@ export function tickTimers(onDone) {
       G.timers.splice(i, 1);
       if (t.kind === "plank") give("plank", 1);
       if (t.kind === "pick2") G.pick2 = true;
+      if (t.kind === "flintedge") G.flintEdge = true;
+      if (t.kind === "grilled") give("grilled", 1);
       G.dirty = true;
       onDone && onDone(t.kind);
     }
@@ -177,6 +194,7 @@ export function save() {
   const d = {
     mode: G.mode, hotbar: G.hotbar, inv: G.inv,
     hp: G.hp, stam: G.stam, food: G.food, pick2: G.pick2,
+    flintEdge: G.flintEdge, learned: [...G.learned], maw: G.maw,
     player: G.player, checkpoint: G.checkpoint, visited: G.visited,
     carved: [...G.carved], platforms: [...G.platforms], basaltCleared: [...G.basaltCleared],
     ladders: [...G.ladders], stairs: [...G.stairs], torches: [...G.torches],
@@ -195,6 +213,8 @@ export function load() {
   Object.assign(G, {
     mode: d.mode || "travel", hotbar: d.hotbar || 0,
     inv: d.inv, hp: d.hp, stam: d.stam, food: d.food, pick2: !!d.pick2,
+    flintEdge: !!d.flintEdge, learned: new Set(d.learned || []),
+    maw: d.maw || { dead: false },
     player: d.player, checkpoint: d.checkpoint, visited: d.visited,
     carved: new Set(d.carved), platforms: new Set(d.platforms),
     basaltCleared: new Set(d.basaltCleared),

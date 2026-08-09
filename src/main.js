@@ -9,6 +9,8 @@ import { initSky, updateSky } from "./sky.js";
 import { initLife, updateLife } from "./life.js";
 import * as mobs from "./mobs.js";
 const { initMobs, updateMobs } = mobs;
+import * as boss from "./boss.js";
+const { initBoss, updateBoss } = boss;
 import { initPlayer, updatePlayer, P } from "./player.js";
 import { updateActions } from "./actions.js";
 import * as net from "./net.js";
@@ -28,6 +30,7 @@ initWorld(document.getElementById("app"));
 initSky();
 initLife();
 initMobs();
+initBoss();
 initPlayer();
 initHud();
 initNet();
@@ -122,6 +125,7 @@ function tick(dt) {
   updateSky(dt);
   updateLife(dt);
   updateMobs(dt);
+  updateBoss(dt);
   updateNet(dt);
   updateHud(dt);
 
@@ -151,7 +155,7 @@ if (import.meta.env.DEV) {
     // step(n, dt): advance the sim manually — for testing while the tab is
     // backgrounded (RAF paused). last is resynced so resuming RAF doesn't jump.
     window.DR = {
-      G, W, THREE, P, net, mobs,
+      G, W, THREE, P, net, mobs, boss,
       step(n = 1, dt = 1 / 60) {
         for (let i = 0; i < n; i++) tick(dt);
         last = performance.now();

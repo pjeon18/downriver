@@ -250,6 +250,27 @@ body::after {
 }
 @keyframes toastIn { from { opacity: 0; transform: translateY(-12px) scale(0.85); } }
 
+/* ---- boss bar ---- */
+.boss {
+  position: fixed; z-index: 14; top: 56px; left: 50%; transform: translateX(-50%);
+  display: none; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;
+}
+.boss.on { display: flex; }
+.boss-name {
+  font-size: 17px; letter-spacing: 0.3em; color: #ffb3a6;
+  -webkit-text-stroke: 5px var(--ink-soft); paint-order: stroke fill;
+}
+.boss-track {
+  width: 320px; height: 13px; border-radius: 7px; overflow: hidden;
+  background: rgba(32, 17, 6, 0.6);
+  box-shadow: 0 0 0 3px var(--ink-soft), 0 3px 0 3px rgba(46, 26, 10, 0.4);
+}
+.boss-fill {
+  height: 100%; width: 100%; border-radius: 6px;
+  background: linear-gradient(180deg, #f5897a, #c9372a);
+  transition: width 180ms ease;
+}
+
 /* ---- fade overlay ---- */
 .fade { position: fixed; inset: 0; z-index: 30; background: #241608; opacity: 0; pointer-events: none; transition: opacity 600ms ease; }
 .fade.on { opacity: 1; }

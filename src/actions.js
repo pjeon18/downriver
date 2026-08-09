@@ -2,7 +2,8 @@
 // F interactions. Every mutation lands with impact (punch + burst + shake)
 // and is broadcast to co-op peers.
 import * as THREE from "three";
-import { K, G, key, canAfford, pay, give, isLanding, costText, HOTBAR } from "./game.js";
+import { K, G, key, canAfford, pay, give, isLanding, costText, HOTBAR, knows, learn, hintOnce } from "./game.js";
+import { SKY } from "./sky.js";
 import {
   W, nodeById, nodeStage, cellCenter, platformOccupies, carvedAt,
   addPlatformMesh, addCarveMesh, addLadderMesh, addStairMesh, addTorchMesh,
@@ -10,7 +11,7 @@ import {
   flyItem,
 } from "./world.js";
 import { P } from "./player.js";
-import { toast } from "./hud.js";
+import { toast, setFade } from "./hud.js";
 import { broadcastEdit } from "./net.js";
 import { throwStone, SNAPPERS } from "./mobs.js";
 import { claimDrift } from "./life.js";
@@ -51,6 +52,7 @@ function readShrine(sh) {
 
 function sowPlot(s) {
   if (G.inv.berry <= 0) { toast("NEED A BERRY TO SOW"); return; }
+  learn("sow");
   G.inv.berry--;
   s.plantedAt = Date.now();
   punch(W.structMeshes.get(s), 0.15);
@@ -60,6 +62,7 @@ function sowPlot(s) {
 }
 
 function harvestPlot(s) {
+  learn("reap");
   s.plantedAt = null;
   s.harvested = true; // counts toward the landing's FEED charter
   punch(W.structMeshes.get(s), 0.25);
@@ -78,10 +81,24 @@ function plotAction(s) {
   else toast("STILL GROWING…");
 }
 
+function sleepTillDawn() {
+  setFade(true);
+  G.dayT = 0.3 * K.DAY_LEN;
+  G.dayCount++;
+  G.hp = Math.min(100, G.hp + 25);
+  G.stam = 100;
+  G.food = Math.max(5, G.food - 10);
+  G.dirty = true;
+  setTimeout(() => setFade(false), 700);
+  toast("YOU SLEEP UNTIL FIRST LIGHT");
+}
+
 const NODE_INFO = {
   tree: { name: "COTTONWOOD", verb: "HOLD LMB TO CHOP", dur: K.CHOP_STAGE, max: 3, item: "wood", n: 3, color: 0x8fa05a },
   rock: { name: "BOULDER", verb: "HOLD LMB TO BREAK", dur: K.ROCK_STAGE, max: 3, item: "stone", n: 2, color: 0xb98d5c },
   bush: { name: "BERRY BUSH", verb: "HOLD LMB TO PICK", dur: K.BUSH_TIME, max: 1, item: "berry", n: 2, color: 0xff7a29 },
+  clay: { name: "CLAY BED", verb: "HOLD LMB TO DIG (+2 CLAY)", dur: 1.1, max: 1, item: "clay", n: 2, color: 0x8a6248 },
+  flint: { name: "FLINT SHINGLE", verb: "HOLD LMB TO KNAP (+1 FLINT)", dur: 1.3, max: 1, item: "flint", n: 1, color: 0x565b60 },
 };
 
 const uid = () => "s" + Math.random().toString(36).slice(2, 9);
@@ -232,9 +249,10 @@ export function updateActions(dt) {
   for (const s of G.structures) {
     const d = Math.hypot(s.x - G.player.x, s.z - G.player.z);
     if (s.type === "workbench" && d < 3.5) G.nearWorkbench = true;
-    if (s.type === "camp" && d < 2.5) nearCamp = true;
+    if (s.type === "camp" && d < 3) nearCamp = true;
   }
-  G.resting = !!(nearCamp && G.keys["KeyF"] && P.onGround && !G.dead);
+  G.nearCamp = nearCamp;
+  G.resting = !!(nearCamp && G.keys["KeyF"] && P.onGround && !G.dead && SKY.night <= 0.55);
 
   // F is the context key: nearest interactable wins
   if (G.pressed["KeyF"] && !G.dead) {
@@ -243,6 +261,7 @@ export function updateActions(dt) {
       const d = Math.hypot(s.x - G.player.x, s.z - G.player.z);
       if (s.type === "workbench" && d < 3.5) cands.push({ d, run: () => (G.invOpen = !G.invOpen) });
       if (s.type === "plot" && d < 2.6) cands.push({ d, run: () => plotAction(s) });
+      if (s.type === "camp" && d < 3 && SKY.night > 0.55) cands.push({ d: d + 0.1, run: sleepTillDawn });
     }
     if (W.shrines) {
       for (const sh of W.shrines) {
@@ -322,7 +341,7 @@ export function updateActions(dt) {
   if (slot.id === "berry") {
     // sowing beats snacking when a tilled plot is under the cursor
     if (t && t.kind === "struct" && t.s.type === "plot" && !t.s.plantedAt && t.dist < K.REACH) {
-      G.tip = { name: "EMPTY PLOT", hint: G.inv.berry ? "CLICK OR F TO SOW" : "NEED A BERRY TO SOW" };
+      G.tip = { name: "EMPTY PLOT", hint: G.inv.berry ? hintOnce("sow", "CLICK OR F TO SOW") : "NEED A BERRY TO SOW" };
       if (G.clicked && G.inv.berry > 0) sowPlot(t.s);
     } else {
       G.tip = { name: "BERRIES × " + (G.inv.berry || 0), hint: G.inv.berry ? "CLICK TO EAT (+26 FOOD)" : "NONE LEFT — FIND A BUSH" };
@@ -344,8 +363,9 @@ export function updateActions(dt) {
   // driftwood: hook it before the river takes it
   if (t.kind === "drift") {
     stopFishing();
-    G.tip = { name: "DRIFTWOOD", hint: t.dist < 8 ? "CLICK TO HOOK (+2 WOOD)" : "OUT OF REACH", bad: t.dist >= 8 };
+    G.tip = { name: "DRIFTWOOD", hint: t.dist < 8 ? hintOnce("drift", "CLICK TO HOOK (+2 WOOD)") : "OUT OF REACH", bad: t.dist >= 8 };
     if (G.clicked && t.dist < 8) {
+      learn("drift");
       claimDrift(t.idx);
       give("wood", 2);
       toast("+2 WOOD — RIVER DELIVERY");
@@ -372,6 +392,7 @@ export function updateActions(dt) {
         b.position.y = 0.02 + Math.sin(fishT * 5) * 0.03 - (fishT / fishNeed > 0.7 ? 0.06 : 0);
         if (fishT >= fishNeed) {
           spawnBurst(b.position.x, 0.3, b.position.z, 0xeef7f2, 10);
+          learn("fish");
           flyItem(b.position.x, 0.3, b.position.z, "fish", () => {
             give("fish", 1);
             toast("+1 FISH — EAT IT FROM THE STASH");
@@ -386,7 +407,7 @@ export function updateActions(dt) {
         }
       } else {
         stopFishing();
-        G.tip = { name: "THE RIVER", hint: "HOLD LMB TO FISH" };
+        G.tip = { name: "THE RIVER", hint: hintOnce("fish", "HOLD LMB TO FISH") };
       }
     }
     targetKey = null; G.progress = 0;
@@ -397,7 +418,7 @@ export function updateActions(dt) {
   // ripe plots harvest with a single click
   if (t.kind === "struct" && t.s.type === "plot") {
     if (cropReady(t.s)) {
-      G.tip = { name: "BERRY PLOT", hint: "RIPE — CLICK OR F TO HARVEST" };
+      G.tip = { name: "BERRY PLOT", hint: knows("reap") ? "RIPE" : "RIPE — CLICK OR F TO HARVEST" };
       if (G.clicked && t.dist < K.REACH) harvestPlot(t.s);
     } else if (t.s.plantedAt) {
       const prog = Math.min(1, (Date.now() - t.s.plantedAt) / (K.FARM.growSecs * 1000));
@@ -416,10 +437,13 @@ export function updateActions(dt) {
     if (stage >= info.max) {
       desc = { tKey: t.node.id, name: info.name, hint: "REGROWING…", bad: true };
     } else {
+      const speed = (t.node.type === "tree" || t.node.type === "rock") && G.flintEdge ? 0.65 : 1;
       desc = {
-        tKey: t.node.id + ":" + stage, name: info.name, hint: info.verb, dur: info.dur,
+        tKey: t.node.id + ":" + stage, name: info.name,
+        hint: hintOnce("n:" + t.node.type, info.verb), dur: info.dur * speed,
         burstColor: info.color, burstAt: t.node.group.position,
         apply: () => {
+          learn("n:" + t.node.type);
           give(info.item, info.n);
           const ns = stage + 1;
           G.nodeState[t.node.id] = { stage: ns };
@@ -435,9 +459,10 @@ export function updateActions(dt) {
       desc = { tKey: t.key, name: "BASALT", hint: "TOO HARD — FORGE PICKAXE II", bad: true };
     } else {
       desc = {
-        tKey: t.key, name: "BASALT", hint: "HOLD LMB TO TUNNEL", dur: K.MINE_BASALT,
+        tKey: t.key, name: "BASALT", hint: hintOnce("basalt", "HOLD LMB TO TUNNEL"), dur: K.MINE_BASALT,
         burstColor: 0x4a3a33, burstAt: t.point,
         apply: () => {
+          learn("basalt");
           clearBasalt(t.key);
           give("stone", 3);
           W.shake = Math.min(0.5, W.shake + 0.22);
@@ -457,10 +482,11 @@ export function updateActions(dt) {
       W.ghostEdge.position.set(K.WALL_X, c.y, c.z);
       W.ghostEdge.visible = true;
       desc = {
-        tKey: k, name: "SANDSTONE", hint: "HOLD LMB TO CARVE A RECESS (+2 STONE)",
+        tKey: k, name: "SANDSTONE", hint: hintOnce("carve", "HOLD LMB TO CARVE A RECESS (+2 STONE)"),
         dur: G.pick2 ? K.MINE_SOFT_2 : K.MINE_SOFT,
         burstColor: 0xd07c45, burstAt: new THREE.Vector3(K.WALL_X + 0.2, c.y, c.z),
         apply: () => {
+          learn("carve");
           G.carved.add(k);
           addCarveMesh(k);
           punch(W.carveMeshes.get(k), 0.2);

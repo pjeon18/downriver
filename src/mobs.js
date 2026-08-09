@@ -6,6 +6,7 @@ import { W, spawnBurst, punch, flyItem } from "./world.js";
 import { P, damage } from "./player.js";
 import { ripple } from "./life.js";
 import { toast } from "./hud.js";
+import { tryHitBoss } from "./boss.js";
 
 export const SNAPPERS = [];
 const HOMES = [
@@ -116,6 +117,7 @@ export function updateMobs(dt) {
     st.mesh.rotation.x += dt * 9;
     const sp = st.mesh.position;
     let spent = st.life <= 0;
+    if (!spent && tryHitBoss(sp)) spent = true;
     for (let i = 0; i < SNAPPERS.length && !spent; i++) {
       const s = SNAPPERS[i];
       if (s.dead) continue;

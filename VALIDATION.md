@@ -1,5 +1,28 @@
 # DOWNRIVER — prototype validation
 
+## Depth & boss round (2026-08-08, fifth pass)
+- [x] Tutorial hints retire after first success (chop/break/pick/carve/basalt/
+      fish/driftwood/sow/harvest) — verified "HOLD LMB TO CHOP" → "" after the
+      first chop; persisted in the save (G.learned)
+- [x] Gravel bars at the waterline with CLAY (dig +2) and FLINT (knap +1)
+      forage nodes, wall-clock respawns — verified dig +2 clay
+- [x] FLINT EDGE craft (2 flint + 1 wood, 30 s, workbench): chop/break 35%
+      faster
+- [x] Campfire cooking: GRILLED FISH (1 fish, 20 s, at a camp) — stash craft
+      section now shows station per recipe; grilled = 62 food
+- [x] Sleep till dawn: F at a camp during night — fade, +25 HP, full stamina,
+      −10 food, day increments — verified
+- [x] THE RIVER MAW (boss): wakes at z≈286, boss bar HUD, patrol → telegraph
+      (ripple line) → lunge (24 dmg + knockback near the impact) → beached
+      3 s weak window (mouth hits ×2) → spit volley (marked landing rings,
+      12 dmg). 14 HP. Verified full kill from the ledge: 17 stones, phases
+      cycled, took 22 dmg, slow-mo death, MAW TOOTH + 3 fish arc home,
+      persisted dead, kill broadcast to co-op
+- [x] Lunge reach fixed during testing: originally clamped at the waterline
+      so ledge/platform fighters were never threatened; now beaches to
+      x −11.6 (verified it can hit shore campers)
+- [x] `npm run build` passes
+
 ## Charters, kill-beat & layout round (2026-08-08, fourth pass)
 - [x] Kill beat: snapper deaths trigger ~1/3 s of quarter-speed slow-mo +
       shake, and the fish DROP arcs to the player as a pixel sprite before

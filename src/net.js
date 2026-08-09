@@ -152,6 +152,7 @@ function applyEdit(e) {
     case "node": G.nodeState[e.id] = e.state; break;
     case "crop": { const s = structById(e.id); if (s) { s.plantedAt = e.plantedAt; if (e.harvested) s.harvested = true; } break; }
     case "snapKill": import("./mobs.js").then((m) => m.killSnapper(e.i, true)); break;
+    case "mawDead": import("./boss.js").then((b) => b.killBossRemote()); break;
   }
   G.dirty = true;
 }

@@ -188,6 +188,65 @@ river-blue) paint platforms and alcove walls; planters, lantern strings, wind
 chimes, flags. Decor is where monetization would live if this ever shipped
 (cosmetic only — the ISO rule).
 
+## 7c. Depth charter — the Stardew/Minecraft ladder (brainstorm, 2026-08-08)
+
+The early canyon (headwater → the Maw) should teach ten small systems, each
+with a discovery moment. Status: ✅ built · 🔷 designed.
+
+**Ground truth loops (built):** ✅ chop/mine/carve · ✅ platforms/ladders/stairs/
+torches · ✅ farming plots · ✅ fishing · ✅ driftwood salvage · ✅ clay + flint
+gravel-bar forage · ✅ flint edge tool tier · ✅ campfire cooking (grilled fish)
+· ✅ sleep-till-dawn · ✅ charters (REACH·LIGHT·FEED) · ✅ shrines/lore ·
+✅ snappers + sling TPS · ✅ THE RIVER MAW (boss 1) · ✅ tutorial hints that
+retire after first success (the "learning" scaffold).
+
+**The next rungs (designed, in priority order):**
+1. **Field journal** — every retired tutorial hint becomes a journal entry
+   (creature/plant/material pages with flavor text). Collection UI = the
+   backbone of "stuff to learn." Completion % per landing.
+2. **Water dynamics** — dawn low-water reveals extra gravel bars (clay, flint,
+   stranded fish); snappers sleep at first light = the safe swim window.
+   One variable (water level vs. time) creates a daily rhythm.
+3. **Pottery** — clay → kiln (brick from clay + fire) → pots: storage you can
+   place in alcoves, jam jars (berry preserve, long-shelf food), firefly jars
+   (portable soft light, catch at night).
+4. **Goat befriending** — ledge goats eat berries from your hand after three
+   gifts; a befriended goat follows, carries 5 items, bleats at hidden forage.
+   The first "villager."
+5. **Message bottles** — bob downstream occasionally; contain wayfarer notes
+   (authored pool + notes written by real co-op players, moderated by being
+   template-based like Death Stranding signs).
+6. **Recipe discovery** — cooking slots accept ANY two items; real combos
+   (fish+berry = glazed fish) get named entries in the journal; failures make
+   "questionable stew" (edible, sad). Experimenting IS the content.
+7. **Weather** — rare rain: crops water themselves, fish bite double, wall
+   cells darken, snappers get bold. One weather = ten system touches.
+8. **Decor & expression** — pigments milled from clay/minerals; paint
+   platforms, hang lantern strings, wind chimes (sway with the canyon wind),
+   pennant colors per player in co-op.
+9. **The raft** — post-Maw unlock (the Tooth is the keel charm): pole
+   downstream one-way, fish deep water, reach the far wall. Sharp rocks
+   (already seeded) become the piloting skill check.
+10. **Night ecology** — bats replace birds, moths orbit torches, the river
+    glows faintly where snappers cruise; night fishing catches different fish.
+
+## 7d. Boss 1 — THE RIVER MAW (BUILT)
+
+Arena: the last stretch before the Frontier (z ≈ 286–308). Wakes when you
+approach; the fight is built from systems you already know:
+- **Patrol** — figure-8s in the channel, wake ripples telegraph its position.
+- **Telegraph → Lunge** — eyes flash white, a ripple-line races toward your
+  spot on the shore/ledge/platform; it beaches where you WERE (24 dmg + knock
+  toward the wall if you don't step back).
+- **Beached window** (~3 s) — jaw drops open: stones INTO THE MOUTH deal
+  double. Body hits chip anytime.
+- **Spit volley** — two water blobs arc at you; landing rings mark the spots.
+- 14 HP; death = slow-mo, triple splash, **THE MAW'S TOOTH** (trophy + future
+  raft-keel charm) + 3 fish arc home. Kill syncs to co-op peers.
+Design intent: the boss tests reading telegraphs and ammo economy (stone
+mining pays), not reflexes. Fighting from your own built platforms is the
+thematically correct high ground.
+
 ## 8. Multiplayer (BUILT — v1 shared-canvas co-op)
 
 Drop-in co-op, 2–5 players, one shared canyon. **Shipped in the prototype:**

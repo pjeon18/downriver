@@ -21,6 +21,7 @@ export function initHud() {
     vitals: $("vitals"),
     tip: $("cursorTip"), tipName: $("tipName"), tipHint: $("tipHint"), tipFill: $("tipFill"),
     banner: $("banner"), toasts: $("toasts"), fade: $("fade"), hints: $("hints"),
+    bossBar: $("bossBar"), bossFill: $("bossFill"),
     hotbarLabel: $("hotbarLabel"),
     signDay: $("signDay"), signDist: $("signDist"), dialDot: $("dialDot"),
     signCharter: $("signCharter"),
@@ -144,12 +145,15 @@ function renderPanel() {
       }).join("")
     : `<div class="q-empty">Nothing cooking — timers finish even while you're away.</div>`;
 
-  els.craftNote.textContent = G.nearWorkbench ? "" : "— need a workbench nearby";
+  els.craftNote.textContent = (G.nearWorkbench || G.nearCamp) ? "" : "— stand by a workbench or camp";
   const rows = [];
+  const owned = { pick2: G.pick2, flintedge: G.flintEdge };
   for (const [kind, c] of Object.entries(K.CRAFTS)) {
-    if (c.once && (G.pick2 || G.timers.some((t) => t.kind === kind))) continue;
-    const ok = G.nearWorkbench && canAfford(c.cost);
-    rows.push(`<button class="craft-btn" data-craft="${kind}" ${ok ? "" : "disabled"}>${c.name}<span class="req">${costText(c.cost)} · ${c.secs}s</span></button>`);
+    if (c.once && (owned[kind] || G.timers.some((t) => t.kind === kind))) continue;
+    const atCamp = c.station === "camp";
+    const near = atCamp ? G.nearCamp : G.nearWorkbench;
+    const ok = near && canAfford(c.cost);
+    rows.push(`<button class="craft-btn" data-craft="${kind}" ${ok ? "" : "disabled"}>${c.name}<span class="req">${costText(c.cost)} · ${c.secs}s · ${atCamp ? "at a camp" : "at a workbench"}</span></button>`);
   }
   els.invCraft.innerHTML = rows.length ? rows.join("") : `<div class="craft-empty">Everything forged.</div>`;
   els.invCraft.querySelectorAll("[data-craft]").forEach((b) =>
@@ -189,6 +193,12 @@ export function updateHud(dt) {
   if (G.aim) {
     els.reticle.style.left = G.mouse.x + "px";
     els.reticle.style.top = G.mouse.y + "px";
+  }
+
+  // boss bar
+  if (G.boss) {
+    els.bossBar.classList.toggle("on", !!G.boss.on);
+    if (G.boss.on) els.bossFill.style.width = Math.max(0, (G.boss.hp / G.boss.max) * 100) + "%";
   }
 
   // vitals

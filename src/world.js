@@ -65,6 +65,10 @@ const NODE_DEFS = [
   ["tree", -13.0, 312], ["tree", -12.4, 322], ["tree", -13.4, 332], ["tree", -12.2, 342],
   ["rock", -10.7, 316], ["rock", -11.3, 327], ["rock", -10.4, 338], ["rock", -11.7, 348],
   ["bush", -11.1, 318], ["bush", -12.7, 344],
+  // gravel-bar forage (clay at the waterline, flint in the shingle)
+  ["clay", -7.5, 14], ["flint", -7.3, 17], ["clay", -7.6, 38],
+  ["clay", -7.4, 162], ["flint", -7.5, 176], ["flint", -7.2, 186],
+  ["clay", -7.5, 318], ["flint", -7.4, 336],
 ];
 
 function lambert(color, opts = {}) {
@@ -424,6 +428,23 @@ function buildBanksAndLedges() {
     }
   }
 
+  // gravel bars — shingle pads at the waterline where clay and flint wash up
+  const barZs = [12, 16, 37, 161, 175, 185, 317, 335];
+  for (const bz of barZs) {
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.9, 0.24, 8),
+      lambert(0xc9b18a, { flatShading: true, map: grain() }));
+    bar.position.set(-7.4, 0.06, bz + 1);
+    bar.receiveShadow = true;
+    W.scene.add(bar);
+    addCollider(-8.7, -6.2, bz - 0.4, bz + 2.4, 0.18);
+    for (let i = 0; i < 4; i++) {
+      const peb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.08 + rnd() * 0.08),
+        lambert(rnd() < 0.5 ? 0xb3a184 : 0x9a8a70, { flatShading: true }));
+      peb.position.set(-8 + rnd() * 1.6, 0.2, bz + rnd() * 2);
+      W.scene.add(peb);
+    }
+  }
+
   for (const lz of K.LEDGES) {
     const ledge = new THREE.Mesh(new THREE.BoxGeometry(3.0, K.LEDGE_TOP + 0.4, K.LEDGE_LEN),
       lambert(C.ledge, { flatShading: true, map: grain() }));
@@ -476,6 +497,22 @@ function buildNodes() {
       node.rock.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
       node.rock.castShadow = true;
       g.add(node.rock);
+    } else if (type === "clay") {
+      g.position.y = 0.16;
+      node.rock = new THREE.Mesh(crag(new THREE.SphereGeometry(0.34, 7, 5), 0.08),
+        lambert(0x8a6248, { map: grain() }));
+      node.rock.position.y = 0.1;
+      node.rock.scale.y = 0.6;
+      node.rock.castShadow = true;
+      g.add(node.rock);
+    } else if (type === "flint") {
+      g.position.y = 0.16;
+      node.rock = new THREE.Mesh(crag(new THREE.OctahedronGeometry(0.3), 0.09),
+        lambert(0x565b60, { flatShading: true }));
+      node.rock.position.y = 0.14;
+      node.rock.rotation.set(rnd() * 3, rnd() * 3, 0);
+      node.rock.castShadow = true;
+      g.add(node.rock);
     } else if (type === "bush") {
       const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.48),
         lambert(C.canopy2, { flatShading: true }));
@@ -519,6 +556,8 @@ export function refreshNodes(force) {
     } else if (n.type === "rock") {
       n.rock.visible = stage < 3;
       n.rock.scale.setScalar(1 - stage * 0.3);
+    } else if (n.type === "clay" || n.type === "flint") {
+      n.rock.visible = stage < 1;
     } else if (n.type === "bush") {
       n.berries.forEach((b) => (b.visible = stage < 1));
     }
