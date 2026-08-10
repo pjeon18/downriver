@@ -1,8 +1,8 @@
 // DOWNRIVER — river snappers: lazy circling shapes that lock on the moment
 // you're in their water. The river is not yours yet.
 import * as THREE from "three";
-import { G, give } from "./game.js";
-import { W, spawnBurst, punch, flyItem } from "./world.js";
+import { G, give, learn } from "./game.js";
+import { W, spawnBurst, punch, flyItem, groundAtR } from "./world.js";
 import { P, damage } from "./player.js";
 import { ripple } from "./life.js";
 import { toast } from "./hud.js";
@@ -107,6 +107,7 @@ export function killSnapper(idx, remote) {
 
 export function updateMobs(dt) {
   const p = G.player;
+  updateGoat(dt);
 
   // stones in flight
   for (const st of STONES) {
@@ -161,11 +162,26 @@ export function updateMobs(dt) {
     const dx = p.x - s.g.position.x;
     const dz = p.z - s.g.position.z;
     const pd = Math.hypot(dx, dz);
-    const hunting = P.swim && pd < 24 && !G.dead;
+    // at low water the snappers doze — the dawn hour is yours
+    const hunting = P.swim && pd < 24 && !G.dead && !W.lowWater;
+
+    if (W.lowWater) {
+      if (s.mode !== "asleep") {
+        s.mode = "asleep";
+        s.eyes.forEach((e) => e.material.color.setHex(0x777777));
+      }
+      s.g.position.y = -0.06 + Math.sin(W.time * 0.7 + s.a) * 0.015; // slow doze bob
+      s.tail.rotation.y = Math.sin(W.time * 0.8 + s.a) * 0.08;
+      continue;
+    } else if (s.mode === "asleep") {
+      s.mode = "idle";
+      s.eyes.forEach((e) => e.material.color.setHex(0xf0b04a));
+    }
 
     if (hunting) {
       if (s.mode !== "aggro") {
         s.mode = "aggro";
+        learn("c:snapper");
         s.eyes.forEach((e) => e.material.color.setHex(0xff4a30));
         if (!s.warned) { s.warned = true; }
         ripple(s.g.position.x, s.g.position.z, true);
@@ -217,4 +233,109 @@ export function updateMobs(dt) {
 // tells the HUD/player something is locked on (swim warning)
 export function anyHunting() {
   return SNAPPERS.some((s) => s.mode === "aggro");
+}
+
+// ---------------------------------------------------------------- the goat
+// A skittish ledge goat. Three berries buys a friend for life: it follows,
+// and its nose finds you bonus materials while it's near.
+export const GOAT = { g: null, home: { x: -13.5, z: 85 }, bleat: 0 };
+
+export function initGoat() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.42, 0.85), mat(0xf2ead8));
+  body.position.y = 0.55;
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.32, 0.34), mat(0xf2ead8));
+  head.position.set(0, 0.86, 0.5);
+  for (const dxh of [-0.09, 0.09]) {
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.2, 4), mat(0xd9c49a));
+    horn.position.set(dxh, 1.06, 0.42);
+    horn.rotation.x = -0.4;
+    g.add(horn);
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.06, 0.02), mat(0x2a2118));
+    eye.position.set(dxh * 1.4, 0.9, 0.68);
+    g.add(eye);
+  }
+  const beard = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.08), mat(0xd9c49a));
+  beard.position.set(0, 0.68, 0.6);
+  const legs = [];
+  for (const [lx, lz] of [[-0.18, 0.3], [0.18, 0.3], [-0.18, -0.3], [0.18, -0.3]]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.36, 0.12), mat(0xe0d4bc));
+    leg.geometry.translate(0, -0.18, 0);
+    leg.position.set(lx, 0.36, lz);
+    g.add(leg);
+    legs.push(leg);
+  }
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.06), mat(0xf2ead8));
+  tail.position.set(0, 0.62, -0.46);
+  g.add(body, head, beard, tail);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  g.position.set(GOAT.home.x, 1.3, GOAT.home.z); // on the second ledge
+  W.scene.add(g);
+  GOAT.g = g;
+  GOAT.legs = legs;
+}
+
+export function goatDist() {
+  if (!GOAT.g) return 999;
+  return Math.hypot(GOAT.g.position.x - G.player.x, GOAT.g.position.z - G.player.z);
+}
+
+export function feedGoat() {
+  if (G.goat.tamed || G.inv.berry <= 0) return;
+  G.inv.berry--;
+  G.goat.fed++;
+  G.dirty = true;
+  spawnBurst(GOAT.g.position.x, GOAT.g.position.y + 1, GOAT.g.position.z, 0xf2a6b8, 8);
+  punch(GOAT.g, 0.18);
+  if (G.goat.fed >= 3) {
+    G.goat.tamed = true;
+    learn("c:goat");
+    toast("THE GOAT IS YOURS — IT NOSES OUT EXTRAS NOW");
+  } else {
+    toast("THE GOAT CHEWS THOUGHTFULLY (" + G.goat.fed + "/3)");
+  }
+}
+
+export function goatBonus() {
+  return G.goat.tamed && goatDist() < 8 && Math.random() < 0.25;
+}
+
+function updateGoat(dt) {
+  const g = GOAT.g;
+  if (!g) return;
+  const p = G.player;
+  let vx = 0, vz = 0;
+
+  if (G.goat.tamed) {
+    const tx = THREE.MathUtils.clamp(p.x, -14, -9);
+    const tz = p.z - 1.6;
+    const dx = tx - g.position.x, dz = tz - g.position.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 1.4) {
+      const sp = Math.min(5.5, d);
+      vx = (dx / d) * sp;
+      vz = (dz / d) * sp;
+      const nx = g.position.x + vx * dt, nz = g.position.z + vz * dt;
+      const ground = groundAtR(nx, nz, 0.25, g.position.y + 0.6);
+      if (ground !== null && ground > 0.1) {
+        g.position.x = nx; g.position.z = nz;
+        g.position.y += (ground - g.position.y) * Math.min(1, 10 * dt);
+      } else {
+        // won't cross water: waits at the edge and complains occasionally
+        GOAT.bleat -= dt;
+        if (GOAT.bleat <= 0 && d < 20) { GOAT.bleat = 9; toast("MEHHH. (THE GOAT WANTS A PATH)"); }
+        vx = vz = 0;
+      }
+    }
+  } else {
+    // wander the home ledge
+    g.position.z = GOAT.home.z + Math.sin(W.time * 0.4) * 1.1;
+    g.position.x = GOAT.home.x + Math.sin(W.time * 0.23) * 0.5;
+    vz = Math.cos(W.time * 0.4);
+  }
+
+  const moving = Math.abs(vx) + Math.abs(vz) > 0.3;
+  if (moving) g.rotation.y = Math.atan2(vx, vz);
+  const trot = moving ? Math.sin(W.time * 11) * 0.5 : 0;
+  GOAT.legs.forEach((leg, i) => (leg.rotation.x = (i % 2 ? trot : -trot)));
 }

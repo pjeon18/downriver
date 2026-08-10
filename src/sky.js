@@ -115,6 +115,8 @@ export function updateSky(dt) {
   SKY.dayness = THREE.MathUtils.smoothstep(el, -0.08, 0.22);
   SKY.night = 1 - SKY.dayness;
   W.nightFactor = SKY.night;
+  // dawn low water: bars surface, snappers sleep — the safe hour
+  W.lowWater = phase > 0.25 && phase < 0.40;
   if (G.dayT < dt * 1.5 && dt > 0) { G.dayCount++; G.dirty = true; } // wrapped: new day
 
   const p = G.player;

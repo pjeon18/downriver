@@ -61,7 +61,7 @@ export function initHud() {
     `<div class="hint-body">` + [
       `${kk("W A S D")}<span>move</span><span class="sep">·</span>${kk("SHIFT")}<span>sprint</span><span class="sep">·</span>${kk("SPACE")}<span>jump</span>`,
       `${kk("C")}<span>wall view</span><span class="sep">·</span>${kk("V")}<span>admire your build</span><span class="sep">·</span>${kk("WHEEL")}<span>zoom</span>`,
-      `${kk("E")}<span>stash</span><span class="sep">·</span>${kk("F")}<span>rest · craft · read</span><span class="sep">·</span>${kk("1 – 9")}<span>hotbar</span>`,
+      `${kk("E")}<span>stash</span><span class="sep">·</span>${kk("J")}<span>journal</span><span class="sep">·</span>${kk("F")}<span>use · feed · sleep</span><span class="sep">·</span>${kk("1 – 9")}<span>hotbar</span>`,
       `<span class="key">LMB</span><span>hold — chop · mine · build · fish</span><span class="sep">·</span><span class="key">RMB</span><span>aim</span><span class="sep">·</span><span class="key">R</span><span>throw</span>`,
     ].map((r) => `<div class="hint-row">${r}</div>`).join("") + `</div>`;
   document.getElementById("hintHead").addEventListener("mousedown", (e) => {
@@ -152,8 +152,9 @@ function renderPanel() {
     if (c.once && (owned[kind] || G.timers.some((t) => t.kind === kind))) continue;
     const atCamp = c.station === "camp";
     const near = atCamp ? G.nearCamp : G.nearWorkbench;
-    const ok = near && canAfford(c.cost);
-    rows.push(`<button class="craft-btn" data-craft="${kind}" ${ok ? "" : "disabled"}>${c.name}<span class="req">${costText(c.cost)} · ${c.secs}s · ${atCamp ? "at a camp" : "at a workbench"}</span></button>`);
+    const nightOk = !c.night || SKY.night > 0.5;
+    const ok = near && nightOk && canAfford(c.cost);
+    rows.push(`<button class="craft-btn" data-craft="${kind}" ${ok ? "" : "disabled"}>${c.name}<span class="req">${costText(c.cost)} · ${c.secs}s · ${atCamp ? "at a camp" : "at a workbench"}${c.night ? " · night only" : ""}</span></button>`);
   }
   els.invCraft.innerHTML = rows.length ? rows.join("") : `<div class="craft-empty">Everything forged.</div>`;
   els.invCraft.querySelectorAll("[data-craft]").forEach((b) =>

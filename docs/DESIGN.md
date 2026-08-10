@@ -200,22 +200,23 @@ gravel-bar forage · ✅ flint edge tool tier · ✅ campfire cooking (grilled f
 ✅ snappers + sling TPS · ✅ THE RIVER MAW (boss 1) · ✅ tutorial hints that
 retire after first success (the "learning" scaffold).
 
-**The next rungs (designed, in priority order):**
-1. **Field journal** — every retired tutorial hint becomes a journal entry
-   (creature/plant/material pages with flavor text). Collection UI = the
-   backbone of "stuff to learn." Completion % per landing.
-2. **Water dynamics** — dawn low-water reveals extra gravel bars (clay, flint,
-   stranded fish); snappers sleep at first light = the safe swim window.
-   One variable (water level vs. time) creates a daily rhythm.
-3. **Pottery** — clay → kiln (brick from clay + fire) → pots: storage you can
-   place in alcoves, jam jars (berry preserve, long-shelf food), firefly jars
-   (portable soft light, catch at night).
-4. **Goat befriending** — ledge goats eat berries from your hand after three
-   gifts; a befriended goat follows, carries 5 items, bleats at hidden forage.
-   The first "villager."
-5. **Message bottles** — bob downstream occasionally; contain wayfarer notes
-   (authored pool + notes written by real co-op players, moderated by being
-   template-based like Death Stranding signs).
+**The next rungs (1–5 now BUILT, 2026-08-08):**
+1. ✅ **Field journal** — J opens the book: 31 entries (materials, wildlife,
+   fieldcraft, builds) with flavor text; locked pages show ???; discoveries
+   fill in automatically from the learned-flags system. (Per-landing
+   completion % still 🔷.)
+2. ✅ **Water dynamics** — at dawn (phase 0.25–0.40) the river drops ~0.14 m:
+   three mid-channel DAWN BARS surface with rich clay/flint, and the snappers
+   sleep (grey-eyed, no aggro) — the safe hour. Water level is physical: the
+   swim threshold follows it.
+3. ✅ **Pottery (lite)** — BERRY JAM (clay+2 berries, camp) preserved food;
+   FIREFLY JAR (clay, camp, night-only craft) upgrades the pack lantern's
+   warmth and reach permanently. (Kiln/bricks/storage pots still 🔷.)
+4. ✅ **Goat befriending** — a ledge goat at z≈85; three berries (F) tames it;
+   it follows along the banks (won't cross water — bleats for a path) and its
+   nose finds you +1 bonus material on ~25% of harvests while near.
+5. ✅ **Message bottles** — rare floaters; click to read a wayfarer's note
+   (8-note authored pool) + a small gift. (Player-authored co-op notes 🔷.)
 6. **Recipe discovery** — cooking slots accept ANY two items; real combos
    (fish+berry = glazed fish) get named entries in the journal; failures make
    "questionable stew" (edible, sad). Experimenting IS the content.

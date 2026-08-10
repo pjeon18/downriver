@@ -54,6 +54,8 @@ export const K = {
     pick2: { name: "PICKAXE II", cost: { stone: 6, plank: 2 }, secs: 90, once: true },
     flintedge: { name: "FLINT EDGE", cost: { flint: 2, wood: 1 }, secs: 30, once: true },
     grilled: { name: "GRILLED FISH", cost: { fish: 1 }, secs: 20, station: "camp" },
+    jam: { name: "BERRY JAM", cost: { clay: 1, berry: 2 }, secs: 30, station: "camp" },
+    fireflyjar: { name: "FIREFLY JAR", cost: { clay: 1 }, secs: 25, station: "camp", night: true, once: true },
   },
   MINE_SOFT: 1.6,        // seconds, pickaxe I
   MINE_SOFT_2: 0.8,      // pickaxe II
@@ -75,6 +77,8 @@ export const ITEMS = {
   berry: { name: "BERRY", eat: { food: 26, hp: 4 } },
   fish: { name: "FISH", eat: { food: 38, hp: 6 } },
   grilled: { name: "GRILLED FISH", eat: { food: 62, hp: 10 } },
+  jam: { name: "BERRY JAM", eat: { food: 45, hp: 5 } },
+  fireflyJar: { name: "FIREFLY JAR" },
   tooth: { name: "MAW TOOTH" },
 };
 
@@ -102,6 +106,7 @@ function defaults() {
     pick2: false, flintEdge: false,
     learned: new Set(),       // tutorial hints retire after the first success
     maw: { dead: false },     // the canyon's boss
+    goat: { fed: 0, tamed: false },
     player: { x: -12, y: K.BANK_TOP, z: 12 },
     checkpoint: { x: -12, y: K.BANK_TOP, z: 12 },
     visited: [true, false, false],
@@ -157,6 +162,7 @@ export function pay(cost) {
 }
 export function give(item, n) {
   G.inv[item] = (G.inv[item] || 0) + n;
+  learn("i:" + item); // journal: every material you ever hold is a discovery
   G.dirty = true;
 }
 export function costText(cost) {
@@ -181,7 +187,9 @@ export function tickTimers(onDone) {
       if (t.kind === "plank") give("plank", 1);
       if (t.kind === "pick2") G.pick2 = true;
       if (t.kind === "flintedge") G.flintEdge = true;
-      if (t.kind === "grilled") give("grilled", 1);
+      if (t.kind === "grilled") { give("grilled", 1); learn("cook"); }
+      if (t.kind === "jam") { give("jam", 1); learn("cook"); }
+      if (t.kind === "fireflyjar") give("fireflyJar", 1);
       G.dirty = true;
       onDone && onDone(t.kind);
     }
@@ -194,7 +202,7 @@ export function save() {
   const d = {
     mode: G.mode, hotbar: G.hotbar, inv: G.inv,
     hp: G.hp, stam: G.stam, food: G.food, pick2: G.pick2,
-    flintEdge: G.flintEdge, learned: [...G.learned], maw: G.maw,
+    flintEdge: G.flintEdge, learned: [...G.learned], maw: G.maw, goat: G.goat,
     player: G.player, checkpoint: G.checkpoint, visited: G.visited,
     carved: [...G.carved], platforms: [...G.platforms], basaltCleared: [...G.basaltCleared],
     ladders: [...G.ladders], stairs: [...G.stairs], torches: [...G.torches],
@@ -215,6 +223,7 @@ export function load() {
     inv: d.inv, hp: d.hp, stam: d.stam, food: d.food, pick2: !!d.pick2,
     flintEdge: !!d.flintEdge, learned: new Set(d.learned || []),
     maw: d.maw || { dead: false },
+    goat: d.goat || { fed: 0, tamed: false },
     player: d.player, checkpoint: d.checkpoint, visited: d.visited,
     carved: new Set(d.carved), platforms: new Set(d.platforms),
     basaltCleared: new Set(d.basaltCleared),

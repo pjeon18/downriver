@@ -13,8 +13,8 @@ import {
 import { P } from "./player.js";
 import { toast, setFade } from "./hud.js";
 import { broadcastEdit } from "./net.js";
-import { throwStone, SNAPPERS } from "./mobs.js";
-import { claimDrift } from "./life.js";
+import { throwStone, SNAPPERS, GOAT, goatDist, feedGoat, goatBonus } from "./mobs.js";
+import { claimDrift, claimBottle } from "./life.js";
 
 const ray = new THREE.Raycaster();
 let targetKey = null;
@@ -45,6 +45,7 @@ function stopFishing() {
 function readShrine(sh) {
   if (!sh.read) {
     sh.read = true;
+    learn("shrine");
     toast(sh.lore);
     G.stam = Math.min(100, G.stam + 20);
   } else toast("THE STONE IS QUIET NOW.");
@@ -82,6 +83,7 @@ function plotAction(s) {
 }
 
 function sleepTillDawn() {
+  learn("sleep");
   setFade(true);
   G.dayT = 0.3 * K.DAY_LEN;
   G.dayCount++;
@@ -116,6 +118,7 @@ function raycastTarget(buildersEye) {
   if (G.mode === "wall") list.push(W.wallPlane);
   if (!buildersEye && G.mode === "travel") {
     if (W.driftwood) for (const d of W.driftwood) if (d.visible) list.push(d);
+    if (W.bottles) for (const b of W.bottles) if (b.visible) list.push(b);
     if (W.waterMesh) list.push(W.waterMesh);
   }
   const hits = ray.intersectObjects(list, true);
@@ -123,6 +126,9 @@ function raycastTarget(buildersEye) {
   const h = hits[0];
   const dist = playerCenter().distanceTo(h.point);
 
+  if (h.object.userData.bottleIdx !== undefined) {
+    return { kind: "bottle", dist, point: h.point };
+  }
   if (h.object.userData.driftIdx !== undefined) {
     return { kind: "drift", idx: h.object.userData.driftIdx, dist, point: h.point };
   }
@@ -165,6 +171,7 @@ function placeAtFeet(slot) {
   }
   G.tip = { name: slot.name + " — " + costText(cost), hint: why || "CLICK TO PLACE AT YOUR FEET", bad: !!why };
   if (G.clicked && !why && pay(cost)) {
+    learn("b:" + slot.id);
     const s = { id: uid(), type: slot.id, x: G.player.x, y: G.player.y, z: G.player.z };
     G.structures.push(s);
     addStructureMesh(s);
@@ -222,6 +229,7 @@ function placeOnCell(slot, t) {
 
   G.tip = { name: slot.name + " — " + costText(cost), hint: why || "CLICK TO BUILD", bad: !!why };
   if (G.clicked && !why && pay(cost)) {
+    learn("b:" + slot.id);
     const set = { platform: G.platforms, ladder: G.ladders, stair: G.stairs, torch: G.torches }[slot.id];
     const add = { platform: addPlatformMesh, ladder: addLadderMesh, stair: addStairMesh, torch: addTorchMesh }[slot.id];
     const map = { platform: W.platformMeshes, ladder: W.ladderMeshes, stair: W.stairMeshes, torch: W.torchMeshes }[slot.id];
@@ -262,6 +270,9 @@ export function updateActions(dt) {
       if (s.type === "workbench" && d < 3.5) cands.push({ d, run: () => (G.invOpen = !G.invOpen) });
       if (s.type === "plot" && d < 2.6) cands.push({ d, run: () => plotAction(s) });
       if (s.type === "camp" && d < 3 && SKY.night > 0.55) cands.push({ d: d + 0.1, run: sleepTillDawn });
+    }
+    if (!G.goat.tamed && GOAT.g && goatDist() < 3 && G.inv.berry > 0) {
+      cands.push({ d: goatDist(), run: feedGoat });
     }
     if (W.shrines) {
       for (const sh of W.shrines) {
@@ -360,6 +371,22 @@ export function updateActions(dt) {
   // ---------- tool (harvest / mine / farm / fish / salvage) ----------
   if (!t) { stopFishing(); targetKey = null; G.progress = 0; return; }
 
+  // a message in a bottle
+  if (t.kind === "bottle") {
+    stopFishing();
+    G.tip = { name: "BOTTLE", hint: t.dist < 8 ? "CLICK TO READ" : "OUT OF REACH", bad: t.dist >= 8 };
+    if (G.clicked && t.dist < 8) {
+      const note = claimBottle();
+      if (note) {
+        learn("bottle");
+        toast(note);
+        give(["wood", "stone", "berry"][Math.floor(Math.random() * 3)], 1);
+      }
+    }
+    targetKey = null; G.progress = 0;
+    return;
+  }
+
   // driftwood: hook it before the river takes it
   if (t.kind === "drift") {
     stopFishing();
@@ -445,6 +472,7 @@ export function updateActions(dt) {
         apply: () => {
           learn("n:" + t.node.type);
           give(info.item, info.n);
+          if (goatBonus()) { give(info.item, 1); toast("+1 EXTRA (THE GOAT'S FIND)"); }
           const ns = stage + 1;
           G.nodeState[t.node.id] = { stage: ns };
           if (ns >= info.max) G.nodeState[t.node.id].respawnAt = Date.now() + K.RESPAWN[t.node.type] * 1000;

@@ -206,6 +206,46 @@ export function claimDrift(idx) {
   ripple(d.g.position.x, d.g.position.z, true);
 }
 
+// message bottles — notes from wayfarers upstream, rarer than driftwood
+const NOTES = [
+  "“BUILD HIGHER THAN YOU THINK YOU NEED.”",
+  "“THE SNAPPERS SLEEP AT FIRST LIGHT. SWIM THEN.”",
+  "“I NAMED MY GOAT CHALK. FEED ONE, YOU'LL SEE.”",
+  "“THE BLACK STONE BREAKS. THE SECOND PICK KNOWS HOW.”",
+  "“JAM KEEPS. BERRIES DON'T. PLAN FOR WINTER.”",
+  "“DON'T FIGHT THE MAW FROM THE SAND. BUILD FIRST.”",
+  "“THERE IS A DELTA. I HAVE SEEN THE GULLS.”",
+  "“TO WHOEVER READS THIS: THE ROAD YOU'RE ON, I STARTED. FINISH IT.”",
+];
+
+function buildBottle() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.42, 7),
+    new THREE.MeshLambertMaterial({ color: 0x6fae9a, transparent: true, opacity: 0.85 }));
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.16, 7),
+    new THREE.MeshLambertMaterial({ color: 0x6fae9a, transparent: true, opacity: 0.85 }));
+  neck.position.y = 0.28;
+  const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.08, 7), mat(0xc9a06a));
+  cork.position.y = 0.38;
+  const note = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.2, 0.07), mat(0xfff6e2));
+  g.add(body, neck, cork, note);
+  g.rotation.z = 1.2; // bobbing on its side
+  g.visible = false;
+  g.traverse((o) => (o.userData.bottleIdx = 0));
+  W.scene.add(g);
+  W.bottles = [g];
+  L.bottle = { g, active: false, at: 40 + rnd() * 60 };
+}
+
+export function claimBottle() {
+  const b = L.bottle;
+  if (!b || !b.active) return null;
+  b.active = false;
+  b.g.visible = false;
+  ripple(b.g.position.x, b.g.position.z, true);
+  return NOTES[Math.floor(rnd() * NOTES.length)];
+}
+
 export function initLife() {
   buildBirds();
   buildFish();
@@ -214,6 +254,7 @@ export function initLife() {
   buildMotes();
   buildButterflies();
   buildDriftwood();
+  buildBottle();
 }
 
 // ---------------------------------------------------------------- update
@@ -326,6 +367,26 @@ export function updateLife(dt) {
     d.g.rotation.y += dt * 0.15;
     if (Math.random() < dt * 0.7) ripple(d.g.position.x, d.g.position.z);
     if (d.g.position.z > p.z + 65) { d.active = false; d.g.visible = false; }
+  }
+
+  // a message bottle, now and then
+  if (L.bottle) {
+    const b = L.bottle;
+    if (!b.active) {
+      b.at -= dt;
+      if (b.at <= 0) {
+        b.at = 70 + rnd() * 90;
+        b.active = true;
+        b.g.visible = true;
+        b.g.position.set(-4 + rnd() * 8, 0.08, p.z - 50);
+      }
+    } else {
+      b.g.position.z += 2.9 * dt;
+      b.g.position.y = 0.06 + Math.sin(t * 2.2) * 0.05;
+      b.g.rotation.y += dt * 0.4;
+      if (Math.random() < dt * 0.5) ripple(b.g.position.x, b.g.position.z);
+      if (b.g.position.z > p.z + 60) { b.active = false; b.g.visible = false; }
+    }
   }
 
   // butterflies — flutter around bushes, day only

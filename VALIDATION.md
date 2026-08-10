@@ -1,5 +1,26 @@
 # DOWNRIVER — prototype validation
 
+## Journal, dawn, goat, bottles round (2026-08-08, sixth pass)
+- [x] FIELD JOURNAL (J): 31 entries across materials/wildlife/fieldcraft/
+      builds, flavor text, ??? for undiscovered, live count — driven by the
+      learned-flags system (+ every item ever held via give()); starting
+      supplies count; Esc closes
+- [x] Dawn water: river drops to −0.14 over ~8 s at first light; swim
+      threshold follows the real water level; three mid-channel dawn bars
+      become walkable (dawnOnly colliders) with rich clay/flint; verified
+      standing dry at low water and drowned again by midday
+- [x] Snappers sleep through the dawn hour (grey eyes, no aggro, doze bob)
+- [x] Pottery lite: BERRY JAM (camp craft) + FIREFLY JAR (camp, night-only
+      button gating) which widens/warms the pack lantern
+- [x] Goat: fed 3 berries via F → tamed, follows along banks, refuses water
+      (bleats), grants +1 bonus material on ~25% of harvests within 8 m
+- [x] Message bottles: rare drift spawns, click to read (8 authored notes)
+      + small material gift; journal entry
+- [x] Camera hardening: zero-height window can no longer poison the
+      projection matrix (guarded resize + per-frame self-heal) — found when
+      the pane collapsed mid-test and every cursor ray went NaN
+- [x] `npm run build` passes
+
 ## Depth & boss round (2026-08-08, fifth pass)
 - [x] Tutorial hints retire after first success (chop/break/pick/carve/basalt/
       fish/driftwood/sow/harvest) — verified "HOLD LMB TO CHOP" → "" after the

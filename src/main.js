@@ -16,6 +16,7 @@ import { updateActions } from "./actions.js";
 import * as net from "./net.js";
 const { initNet, updateNet } = net;
 import { initHud, updateHud, toast, banner, toggleHints } from "./hud.js";
+import { initJournal, toggleJournal, closeJournal } from "./journal.js";
 import { initDebug } from "./debug.js";
 
 G.pressed = {};
@@ -26,13 +27,17 @@ G.mouse.x = innerWidth / 2;
 G.mouse.y = innerHeight / 2;
 
 const hadSave = load();
+// starting supplies count as discoveries too
+for (const k of Object.keys(G.inv)) if (G.inv[k] > 0) G.learned.add("i:" + k);
 initWorld(document.getElementById("app"));
 initSky();
 initLife();
 initMobs();
+mobs.initGoat();
 initBoss();
 initPlayer();
 initHud();
+initJournal();
 initNet();
 initDebug();
 
@@ -52,7 +57,8 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyR" && !G.aim) G.camZoom = 1; // while aiming, R fires the sling
   if (e.code === "KeyH") toggleHints();
   if (e.code === "KeyE") G.invOpen = !G.invOpen;
-  if (e.code === "Escape") { G.invOpen = false; if (G.mode === "view") G.mode = "travel"; }
+  if (e.code === "KeyJ") toggleJournal();
+  if (e.code === "Escape") { G.invOpen = false; closeJournal(); if (G.mode === "view") G.mode = "travel"; }
   if (e.code.startsWith("Digit")) {
     const n = +e.code.slice(5);
     if (n >= 1 && n <= 9) G.hotbar = n - 1;
@@ -95,6 +101,7 @@ function checkCharters() {
     const c = charterState(i);
     if (c.reach && c.light && c.feed) {
       G.charters[i] = true;
+      G.learned.add("charter");
       G.dirty = true;
       syncCharterFlags();
       banner(L.name + " — CHARTERED", "THE ROAD REMEMBERS YOU");

@@ -2,7 +2,7 @@
 // last stretch before the Frontier. Telegraphed lunges, water-spit arcs, and a
 // beached weak window: put stones IN THE MOUTH.
 import * as THREE from "three";
-import { K, G, give } from "./game.js";
+import { K, G, give, learn } from "./game.js";
 import { W, spawnBurst, punch, flyItem } from "./world.js";
 import { P, damage } from "./player.js";
 import { ripple } from "./life.js";
@@ -156,6 +156,7 @@ export function updateBoss(dt) {
     if (p.z > ARENA.z0 && p.z < ARENA.z1 + 6 && !G.dead) {
       setPhase("patrol");
       MAW.on = true;
+      learn("c:maw");
       G.slowT = 0.4;
       W.shake = Math.min(0.6, W.shake + 0.3);
       banner("THE RIVER MAW", "IT REMEMBERS EVERY BRIDGE EVER BUILT HERE");

@@ -69,6 +69,10 @@ const NODE_DEFS = [
   ["clay", -7.5, 14], ["flint", -7.3, 17], ["clay", -7.6, 38],
   ["clay", -7.4, 162], ["flint", -7.5, 176], ["flint", -7.2, 186],
   ["clay", -7.5, 318], ["flint", -7.4, 336],
+  // dawn-bar forage — reachable only in the low-water hour
+  ["clay", -2, 71.5], ["flint", -1.6, 72.5],
+  ["flint", 1, 117.5], ["clay", 1.4, 118.5],
+  ["clay", -1, 231.5], ["flint", -0.6, 232.5],
 ];
 
 function lambert(color, opts = {}) {
@@ -179,6 +183,7 @@ export function initWorld(mount) {
   refreshNodes(true);
 
   addEventListener("resize", () => {
+    if (!innerWidth || !innerHeight) return; // collapsed window would poison aspect
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
@@ -385,6 +390,9 @@ function buildWater() {
 function addCollider(x0, x1, z0, z1, top, edit) {
   W.colliders.push({ x0, x1, z0, z1, top, edit: !!edit });
 }
+function addDawnCollider(x0, x1, z0, z1, top) {
+  W.colliders.push({ x0, x1, z0, z1, top, dawnOnly: true });
+}
 
 export function carvedAt(gy, gz) {
   return G.carved.has(key(gy, gz));
@@ -426,6 +434,16 @@ function buildBanksAndLedges() {
       r.castShadow = true; r.receiveShadow = true;
       W.scene.add(r);
     }
+  }
+
+  // dawn bars — mid-channel shingle that only surfaces at low water,
+  // holding the richest forage (walk out at first light, before the heat)
+  for (const [bx, bz] of [[-2, 72], [1, 118], [-1, 232]]) {
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 2.0, 0.2, 8),
+      lambert(0xb3a184, { flatShading: true, map: grain() }));
+    bar.position.set(bx, -0.045, bz); // top ~0.055: a shimmer at high water, dry at dawn
+    W.scene.add(bar);
+    addDawnCollider(bx - 1.6, bx + 1.6, bz - 1.6, bz + 1.6, 0.06);
   }
 
   // gravel bars — shingle pads at the waterline where clay and flint wash up
@@ -498,7 +516,7 @@ function buildNodes() {
       node.rock.castShadow = true;
       g.add(node.rock);
     } else if (type === "clay") {
-      g.position.y = 0.16;
+      g.position.y = x > -6 ? 0.02 : 0.16; // dawn bars sit lower than shore bars
       node.rock = new THREE.Mesh(crag(new THREE.SphereGeometry(0.34, 7, 5), 0.08),
         lambert(0x8a6248, { map: grain() }));
       node.rock.position.y = 0.1;
@@ -506,7 +524,7 @@ function buildNodes() {
       node.rock.castShadow = true;
       g.add(node.rock);
     } else if (type === "flint") {
-      g.position.y = 0.16;
+      g.position.y = x > -6 ? 0.02 : 0.16;
       node.rock = new THREE.Mesh(crag(new THREE.OctahedronGeometry(0.3), 0.09),
         lambert(0x565b60, { flatShading: true }));
       node.rock.position.y = 0.14;
@@ -1012,6 +1030,7 @@ function buildFrontierFlag() {
 export function groundAt(x, z, maxTop) {
   let best = null;
   for (const c of W.colliders) {
+    if (c.dawnOnly && !W.lowWater) continue; // dawn bars drown by mid-morning
     if (x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1 && c.top <= maxTop) {
       if (best === null || c.top > best) best = c.top;
     }
@@ -1135,6 +1154,11 @@ export function updateWorld(dt) {
   W.time += dt;
   if (W.waterMat && W.waterMat.userData.shader) {
     W.waterMat.userData.shader.uniforms.uTime.value = W.time;
+  }
+  // the river breathes: low at dawn, back up by mid-morning
+  if (W.waterMesh) {
+    const target = W.lowWater ? -0.14 : 0;
+    W.waterMesh.position.y += (target - W.waterMesh.position.y) * Math.min(1, 0.4 * dt);
   }
   if (W.wallGrid) {
     W.wallGrid.visible = G.mode === "wall";

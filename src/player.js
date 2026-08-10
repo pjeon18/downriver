@@ -183,8 +183,9 @@ export function updatePlayer(dt) {
   const sprinting = wantSprint && moving && G.stam > 15 && !P.swim;
 
   // ---- swimming ----
+  const waterLv = W.waterMesh ? W.waterMesh.position.y : 0; // breathes with dawn
   if (P.swim) {
-    p.y = 0.12;
+    p.y = waterLv + 0.12;
     P.vel.y = 0;
     p.z += 3.2 * dt; // the current always wins a little
     if (moving) {
@@ -198,7 +199,7 @@ export function updatePlayer(dt) {
     if (moving) {
       const gx = p.x + dir.x * 0.8, gz = p.z + dir.z * 0.8;
       const top = groundAt(gx, gz, 1.45);
-      if (top !== null && top > 0.05 && top - p.y <= 1.4 && !solidHit(gx, top + 0.05, gz, R, H)) {
+      if (top !== null && top > waterLv + 0.04 && top - p.y <= 1.4 && !solidHit(gx, top + 0.05, gz, R, H)) {
         p.x = gx; p.z = gz; p.y = top;
         P.swim = false; P.onGround = true;
         G.stam = Math.max(0, G.stam - 5);
@@ -307,7 +308,7 @@ export function updatePlayer(dt) {
     }
 
     // fell in the river
-    if (p.y <= 0.16 && !P.onGround) {
+    if (p.y <= waterLv + 0.16 && !P.onGround) {
       P.swim = true;
       spawnBurst(p.x, 0.2, p.z, 0xeef7f2, 10);
       toast("IN THE RIVER — SWIM TO A LOW EDGE");
@@ -463,9 +464,11 @@ export function updatePlayer(dt) {
     if (Math.abs(kq) < 0.004 && P.squashT > 0.2) { P.squashAmp = 0; P.mesh.scale.set(1, 1, 1); }
   }
 
-  // lantern wakes up after dark
-  P.lantern.intensity = SKY.night * 2.4;
-  P.lampGlass.material.color.setHex(SKY.night > 0.3 ? 0xffc27a : 0x8a6a48);
+  // lantern wakes up after dark; a firefly jar makes it warmer and wider
+  const jar = (G.inv.fireflyJar || 0) > 0;
+  P.lantern.intensity = SKY.night * (jar ? 3.4 : 2.4) + (jar ? 0.3 : 0);
+  P.lantern.distance = jar ? 18 : 13;
+  P.lampGlass.material.color.setHex(SKY.night > 0.3 || jar ? 0xffc27a : 0x8a6a48);
 
   updateCamera(dt);
 }
@@ -508,6 +511,12 @@ function updateCamera(dt) {
   P.camLook.lerp(tLook, k);
   W.camera.position.copy(P.camPos);
 
+  // self-heal a poisoned projection (zero-size window while backgrounded)
+  if (!isFinite(W.camera.aspect) || W.camera.aspect <= 0 || !isFinite(W.camera.projectionMatrix.elements[0])) {
+    W.camera.aspect = Math.max(1e-6, innerWidth || 1) / Math.max(1e-6, innerHeight || 1);
+    if (!isFinite(W.camera.aspect) || W.camera.aspect <= 0) W.camera.aspect = 16 / 9;
+    W.camera.updateProjectionMatrix();
+  }
   if (Math.abs(W.camera.fov - fovTarget) > 0.05) {
     W.camera.fov += (fovTarget - W.camera.fov) * Math.min(1, 6 * dt);
     W.camera.updateProjectionMatrix();
