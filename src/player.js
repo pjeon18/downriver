@@ -3,6 +3,8 @@ import * as THREE from "three";
 import { K, G, key, isLanding } from "./game.js";
 import { W, groundAt, groundAtR, solidHit, spawnBurst, carvedAt } from "./world.js";
 import { SKY } from "./sky.js";
+import { SETTINGS } from "./menu.js";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { toast, banner, setFade } from "./hud.js";
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -20,90 +22,132 @@ export const P = {
   deadT: 0,
 };
 
-// Chunky voxel explorer — proportions after the Pirate Nation avatars (CC0):
-// oversized cube head, painted-pixel eyes, blush cheeks, stubby swinging limbs.
-// Shared with co-op ghosts (each peer gets their own pack color).
+// The explorer — chunky rounded proportions (big head, short limbs) after the
+// Pirate Nation avatars (CC0). Shared with co-op ghosts; each peer gets their
+// own pack colour. Pivots: arms at the shoulder (y 1.04), legs inside the
+// torso (y 0.62) so swings never open a seam.
+const RB = (w, h, d, r = 0.06) => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001));
+const matCache = new Map();
+const pm = (c, rough = 0.78) => {
+  const k = c + ":" + rough;
+  if (!matCache.has(k)) matCache.set(k, new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: 0 }));
+  return matCache.get(k);
+};
+
 export function buildExplorerMesh(accent = 0xe8552f) {
+  const SKIN = 0xefc49c, SHIRT = 0xf1e6cd, VEST = 0x8c5c38, HAIR = 0x5a3a24;
+  const PANTS = 0x5b4a36, BOOT = 0x3a2a1e, STRAW = 0xd2ad72, STRAW_D = 0xb98f55;
   const g = new THREE.Group();
-  const mat = (c, o) => new THREE.MeshLambertMaterial({ color: c, ...o });
-  const box = (w, h, d, c) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c));
-
   const upper = new THREE.Group();
+  const add = (parent, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
 
-  // head: big skin-tone cube with pixel eyes and a dark hair cap
-  const head = box(0.52, 0.46, 0.48, 0xe8c39a);
-  head.position.y = 1.3;
+  // torso, vest panels, belt + buckle
+  add(upper, RB(0.46, 0.5, 0.31, 0.08), pm(SHIRT), 0, 0.86, 0);
+  for (const dx of [-0.135, 0.135]) add(upper, RB(0.2, 0.44, 0.335, 0.06), pm(VEST, 0.85), dx, 0.87, 0);
+  add(upper, RB(0.48, 0.08, 0.34, 0.03), pm(0x4a3020), 0, 0.63, 0);
+  add(upper, RB(0.08, 0.07, 0.03, 0.01), pm(0xd8b25a, 0.4), 0, 0.63, 0.172);
+
+  // scarf: a knot at the neck and a tail that trails behind (animated)
+  add(upper, new THREE.TorusGeometry(0.17, 0.055, 6, 14).rotateX(Math.PI / 2), pm(0xd9582f, 0.9), 0, 1.11, 0);
+  const scarf = new THREE.Group();
+  scarf.position.set(0.08, 1.1, -0.15);
+  const tailGeo = RB(0.11, 0.34, 0.04, 0.02);
+  tailGeo.translate(0, -0.17, 0);
+  add(scarf, tailGeo, pm(0xd9582f, 0.9), 0, 0, 0);
+  upper.add(scarf);
+
+  // head
+  add(upper, RB(0.5, 0.46, 0.46, 0.13), pm(SKIN, 0.7), 0, 1.37, 0);
   const eyes = [];
   for (const dx of [-0.11, 0.11]) {
-    const eye = box(0.06, 0.09, 0.02, 0x2a2118);
-    eye.position.set(dx, 1.31, 0.245);
-    upper.add(eye);
+    const eye = add(upper, new THREE.SphereGeometry(0.042, 10, 8), pm(0x24180f, 0.3), dx, 1.385, 0.226);
+    eye.scale.set(0.8, 1.15, 0.45);
+    const glint = add(eye, new THREE.SphereGeometry(0.012, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0.012, 0.016, 0.03);
+    glint.scale.set(1.2, 0.9, 1);
     eyes.push(eye);
   }
-  for (const dx of [-0.19, 0.19]) { // blush
-    const cheek = box(0.08, 0.05, 0.02, 0xf2a6b8);
-    cheek.position.set(dx, 1.22, 0.245);
-    upper.add(cheek);
+  for (const dx of [-0.17, 0.17]) {
+    const cheek = add(upper, new THREE.SphereGeometry(0.04, 8, 6), pm(0xf0a08c, 0.9), dx, 1.31, 0.215);
+    cheek.scale.set(1.3, 0.7, 0.3);
   }
-  const hair = box(0.54, 0.12, 0.5, 0x4a3020);
-  hair.position.set(0, 1.5, -0.02);
-  // straw hat (kept from the old explorer — it's his silhouette)
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.05, 10), mat(0xd9c49a));
-  brim.position.y = 1.56;
-  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.16, 10), mat(0xd0b98a));
-  crown.position.y = 1.65;
+  add(upper, RB(0.07, 0.055, 0.05, 0.02), pm(0xe5ae86, 0.7), 0, 1.335, 0.24);
+  // hair: cap + fringe + nape
+  add(upper, RB(0.53, 0.14, 0.49, 0.06), pm(HAIR, 0.9), 0, 1.55, -0.01);
+  add(upper, RB(0.5, 0.12, 0.08, 0.04), pm(HAIR, 0.9), 0, 1.49, 0.21);
+  add(upper, RB(0.5, 0.22, 0.1, 0.05), pm(HAIR, 0.9), 0, 1.38, -0.2);
 
-  // torso: cream shirt, dark belt
-  const torso = box(0.46, 0.5, 0.3, 0xf2e7d2);
-  torso.position.y = 0.83;
-  const belt = box(0.47, 0.08, 0.31, 0x4a3020);
-  belt.position.y = 0.62;
+  // hat: wide straw brim, crown, accent band
+  add(upper, new THREE.CylinderGeometry(0.46, 0.48, 0.045, 18), pm(STRAW, 0.95), 0, 1.6, 0);
+  add(upper, new THREE.CylinderGeometry(0.23, 0.27, 0.2, 16), pm(STRAW_D, 0.95), 0, 1.72, 0);
+  add(upper, new THREE.CylinderGeometry(0.272, 0.272, 0.05, 16), pm(accent, 0.8), 0, 1.65, 0);
 
-  // backpack: the accent color (orange for you, a new hue per co-op friend)
-  const pack = box(0.36, 0.4, 0.18, accent);
-  pack.position.set(0, 0.92, -0.26);
-  const roll = box(0.4, 0.12, 0.14, 0xd9c49a);
-  roll.position.set(0, 1.16, -0.25);
+  // pack: body, flap, bedroll, a little pot
+  add(upper, RB(0.38, 0.42, 0.2, 0.06), pm(accent, 0.8), 0, 0.92, -0.25);
+  add(upper, RB(0.39, 0.16, 0.22, 0.05), pm(new THREE.Color(accent).multiplyScalar(0.72).getHex(), 0.8), 0, 1.07, -0.25);
+  add(upper, new THREE.CylinderGeometry(0.075, 0.075, 0.46, 10).rotateZ(Math.PI / 2), pm(0xe7d8b8, 0.95), 0, 1.2, -0.27);
+  add(upper, new THREE.CylinderGeometry(0.07, 0.06, 0.1, 10), pm(0x4a4440, 0.5), -0.21, 0.8, -0.27);
 
-  upper.add(head, hair, brim, crown, torso, belt, pack, roll);
-
+  // arms: sleeve + hand, pivoting at the shoulder; the right hand carries tools
   const arms = [];
   for (const dx of [-0.3, 0.3]) {
-    const geo = new THREE.BoxGeometry(0.13, 0.44, 0.15);
-    geo.translate(0, -0.19, 0);
-    const arm = new THREE.Mesh(geo, mat(0xe8c39a));
+    const arm = new THREE.Group();
     arm.position.set(dx, 1.04, 0);
+    const sl = RB(0.14, 0.3, 0.16, 0.05);
+    sl.translate(0, -0.13, 0);
+    add(arm, sl, pm(SHIRT), 0, 0, 0);
+    add(arm, new THREE.SphereGeometry(0.07, 10, 8), pm(SKIN, 0.7), 0, -0.36, 0.01);
     upper.add(arm);
     arms.push(arm);
   }
+  // pickaxe in the right hand
+  const pick = new THREE.Group();
+  add(pick, new THREE.CylinderGeometry(0.022, 0.026, 0.62, 6), pm(0x7c5130), 0, 0.05, 0);
+  const headGeo = new THREE.CylinderGeometry(0.02, 0.035, 0.42, 5).rotateZ(Math.PI / 2);
+  add(pick, headGeo, pm(0x8d8f93, 0.35), 0, 0.33, 0).material.metalness = 0.6;
+  pick.position.set(0, -0.37, 0.05);
+  pick.rotation.x = Math.PI / 2 - 0.2;
+  arms[1].add(pick);
+  // sling: cord + pouch
+  const sling = new THREE.Group();
+  add(sling, new THREE.CylinderGeometry(0.008, 0.008, 0.42, 4), pm(0xd2b07a, 1), 0, -0.2, 0);
+  add(sling, new THREE.SphereGeometry(0.05, 7, 5), pm(0x7a5534, 0.9), 0, -0.42, 0);
+  sling.position.set(0, -0.36, 0.02);
+  sling.visible = false;
+  arms[1].add(sling);
 
   g.add(upper);
 
+  // legs: trouser + boot
   const legs = [];
   for (const dx of [-0.12, 0.12]) {
-    // pivot sits INSIDE the torso so bob + swing never open a hip seam
-    const geo = new THREE.BoxGeometry(0.17, 0.58, 0.19);
-    geo.translate(0, -0.29, 0);
-    const leg = new THREE.Mesh(geo, mat(0x4a3a2a));
+    const leg = new THREE.Group();
     leg.position.set(dx, 0.62, 0);
+    const tr = RB(0.17, 0.46, 0.19, 0.05);
+    tr.translate(0, -0.24, 0);
+    add(leg, tr, pm(PANTS, 0.9), 0, 0, 0);
+    const boot = RB(0.19, 0.17, 0.27, 0.06);
+    add(leg, boot, pm(BOOT, 0.7), 0, -0.53, 0.035);
     g.add(leg);
     legs.push(leg);
   }
 
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  return { g, upper, arms, legs, eyes };
+  return { g, upper, arms, legs, eyes, scarf, pick, sling };
 }
 
 export function initPlayer() {
-  const { g, upper, arms, legs, eyes } = buildExplorerMesh();
+  const { g, upper, arms, legs, eyes, scarf, pick, sling } = buildExplorerMesh();
   P.arms = arms;
   P.legs = legs;
   P.eyes = eyes;
+  P.scarf = scarf;
+  P.pick = pick;
+  P.sling = sling;
 
   // lantern on the pack — warm pool of light after dark
-  const lampGlass = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.08),
+  const lampGlass = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.09),
     new THREE.MeshBasicMaterial({ color: 0xffc27a }));
-  lampGlass.position.set(0.24, 0.78, -0.28);
+  lampGlass.position.set(0.22, 0.8, -0.3);
   upper.add(lampGlass);
   P.lampGlass = lampGlass;
   P.lantern = new THREE.PointLight(0xffb46b, 0, 13, 1.6);
@@ -317,7 +361,7 @@ export function updatePlayer(dt) {
   }
 
   // ---- vitals ----
-  G.food = Math.max(0, G.food - K.FOOD_DRAIN * dt);
+  G.food = Math.max(0, G.food - K.FOOD_DRAIN * (1 + W.wet * 0.35) * dt); // cold rain burns energy
   if (G.food <= 0) G.hp -= K.STARVE_DPS * dt;
   else if (G.food > 60 && G.hp < 100) G.hp = Math.min(100, G.hp + K.HP_REGEN * dt);
   const busy = sprinting || G.swinging || P.swim;
@@ -451,9 +495,9 @@ export function updatePlayer(dt) {
   if (P.blinkAt <= 0) { P.blinkAt = 2.4 + Math.random() * 2.8; P.blinkT = 0.13; }
   if (P.blinkT > 0) {
     P.blinkT -= dt;
-    P.eyes.forEach((e) => (e.scale.y = 0.15));
+    P.eyes.forEach((e) => (e.scale.y = 0.18));
   } else {
-    P.eyes.forEach((e) => (e.scale.y = 1));
+    P.eyes.forEach((e) => (e.scale.y = 1.15));
   }
 
   // squash & stretch spring (jump stretch / landing squash)
@@ -462,6 +506,19 @@ export function updatePlayer(dt) {
     const kq = P.squashAmp * Math.exp(-7 * P.squashT) * Math.cos(13 * P.squashT);
     P.mesh.scale.set(1 + kq * 0.55, 1 - kq, 1 + kq * 0.55);
     if (Math.abs(kq) < 0.004 && P.squashT > 0.2) { P.squashAmp = 0; P.mesh.scale.set(1, 1, 1); }
+  }
+
+  // scarf tail trails behind with speed, flutters in the canyon wind
+  if (P.scarf) {
+    const flutter = Math.sin(P.animT * 7.3) * 0.12 + Math.sin(P.animT * 13.1) * 0.05;
+    const trail = Math.min(1.1, speed2 * 0.13 + (P.onGround ? 0 : 0.4));
+    P.scarf.rotation.x = THREE.MathUtils.damp(P.scarf.rotation.x, -0.25 - trail + flutter, 9, dt);
+    P.scarf.rotation.z = Math.sin(P.animT * 2.1) * 0.12;
+  }
+  // the right hand shows what you're holding
+  if (P.pick) {
+    P.sling.visible = !!G.aim;
+    P.pick.visible = !G.aim && G.hotbar === 0 && !P.swim && !P.climb;
   }
 
   // lantern wakes up after dark; a firefly jar makes it warmer and wider
@@ -523,6 +580,7 @@ function updateCamera(dt) {
   }
 
   // impact shake
+  if (!SETTINGS.shake) W.shake = 0;
   if (W.shake > 0.001) {
     W.camera.position.x += (Math.random() - 0.5) * W.shake;
     W.camera.position.y += (Math.random() - 0.5) * W.shake * 0.7;
@@ -533,40 +591,69 @@ function updateCamera(dt) {
   fadeOccluders();
 }
 
-// anything sitting between the camera and the explorer goes ghost-transparent
+// anything between the camera and the explorer — or simply too close to the
+// lens — ghosts out with dithered (alpha-hash) transparency. Materials are
+// shared across the world, so each faded object gets its own clones.
 const occRay = new THREE.Raycaster();
-const faded = new Set();
+const fading = new Map(); // root -> { k, target }
+function rootOf(o, roots) {
+  while (o && !roots.has(o)) o = o.parent;
+  return o;
+}
+function ghostify(root, k) {
+  root.visible = k > 0.03; // fully ghosted objects simply leave the frame
+  root.traverse((m) => {
+    if (!m.isMesh || m.isSprite) return;
+    const ud = m.userData;
+    if (k >= 0.999) {
+      if (ud.solidMat) { m.material = ud.solidMat; ud.solidMat = null; }
+      return;
+    }
+    if (!ud.solidMat) {
+      ud.solidMat = m.material;
+      if (!ud.ghostMat) {
+        ud.ghostMat = m.material.clone();
+        ud.ghostMat.transparent = true;
+        ud.ghostMat.depthWrite = false;
+      }
+      m.material = ud.ghostMat;
+    }
+    ud.ghostMat.opacity = k;
+  });
+}
 function fadeOccluders() {
   const p = G.player;
+  const cam = W.camera.position;
   const target = new THREE.Vector3(p.x, p.y + 1, p.z);
-  const dir = target.clone().sub(W.camera.position);
+  const dir = target.clone().sub(cam);
   const dist = dir.length();
-  occRay.set(W.camera.position, dir.normalize());
-  occRay.far = dist - 0.6;
+  occRay.set(cam, dir.normalize());
+  occRay.camera = W.camera; // sprites (flames) need it to raycast
+  occRay.far = Math.max(0.1, dist - 0.7);
 
-  const candidates = [];
-  for (const g of W.platformMeshes.values()) candidates.push(g);
-  for (const g of W.structMeshes.values()) candidates.push(g);
-  for (const g of W.nodeGroups) candidates.push(g);
+  const roots = new Set();
+  for (const g of W.platformMeshes.values()) roots.add(g);
+  for (const g of W.structMeshes.values()) roots.add(g);
+  for (const g of W.nodeGroups) roots.add(g);
 
-  const hits = occRay.intersectObjects(candidates, true);
-  const nowFaded = new Set();
-  for (const h of hits) {
-    const m = h.object;
-    if (!m.isMesh) continue;
-    nowFaded.add(m);
-    if (!faded.has(m)) {
-      m.material.transparent = true;
-      m.userData.solidOpacity = m.material.opacity;
-    }
-    m.material.opacity = 0.18;
+  // goal opacity per object: line-of-sight blockers go glassy, anything the
+  // lens is inside of disappears entirely
+  const want = new Map();
+  for (const h of occRay.intersectObjects([...roots], true)) {
+    const r = rootOf(h.object, roots);
+    if (r) want.set(r, 0.3);
   }
-  for (const m of faded) {
-    if (!nowFaded.has(m)) {
-      m.material.opacity = m.userData.solidOpacity ?? 1;
-      m.material.transparent = m.material.opacity < 1;
-    }
+  for (const g of W.nodeGroups) {
+    const d = Math.hypot(g.position.x - cam.x, g.position.z - cam.z);
+    if (d < 4 && cam.y < g.position.y + 4.5) want.set(g, d < 2.8 ? 0 : Math.min(want.get(g) ?? 1, 0.3));
   }
-  faded.clear();
-  for (const m of nowFaded) faded.add(m);
+  for (const r of want.keys()) if (!fading.has(r)) fading.set(r, { k: 1 });
+  for (const [r, f] of fading) {
+    const goal = want.has(r) ? want.get(r) : 1;
+    f.k += (goal - f.k) * 0.18;
+    if (goal === 1 && f.k > 0.985) {
+      ghostify(r, 1);
+      fading.delete(r);
+    } else ghostify(r, f.k);
+  }
 }

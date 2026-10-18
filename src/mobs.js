@@ -7,6 +7,8 @@ import { P, damage } from "./player.js";
 import { ripple } from "./life.js";
 import { toast } from "./hud.js";
 import { tryHitBoss } from "./boss.js";
+import { makeSnapper } from "./art/creatures.js";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 export const SNAPPERS = [];
 const HOMES = [
@@ -14,37 +16,14 @@ const HOMES = [
   { x: 1, z: 205 }, { x: -3, z: 240 }, { x: 3, z: 278 }, { x: 0, z: 356 },
 ];
 
-const mat = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
+const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.82, ...o });
+const rb = (w, h, d) => new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * 0.3);
 
 export function initMobs() {
   for (const home of HOMES) {
-    const g = new THREE.Group();
-    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.2, 1.1), mat(0x4e5c49, { flatShading: true }));
-    snout.position.set(0, 0.02, 0.55);
-    const skull = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.28, 0.8), mat(0x44523f, { flatShading: true }));
-    skull.position.set(0, 0.04, -0.25);
-    const eyes = [];
-    for (const dx of [-0.2, 0.2]) {
-      const socket = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), mat(0x3a4636));
-      socket.position.set(dx, 0.2, -0.05);
-      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.02), new THREE.MeshBasicMaterial({ color: 0xf0b04a }));
-      eye.position.set(dx, 0.22, 0.04);
-      g.add(socket, eye);
-      eyes.push(eye);
-    }
-    for (const dz of [0.75, 0.45]) { // nostrils / brow bumps
-      const bump = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.1), mat(0x3a4636));
-      bump.position.set(dz > 0.6 ? 0.12 : -0.12, 0.13, dz);
-      g.add(bump);
-    }
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.9), mat(0x44523f, { flatShading: true }));
-    tail.geometry.translate(0, 0, -0.45);
-    tail.position.set(0, 0, -0.62);
-    g.add(snout, skull, tail);
-    g.position.set(home.x, -0.02, home.z);
+    const { g, tail, eyes, mats } = makeSnapper(1, home.z);
+    g.position.set(home.x, -0.06, home.z);
     W.scene.add(g);
-    const mats = [];
-    g.traverse((o) => { if (o.isMesh && o.material.emissive) mats.push(o.material); });
     SNAPPERS.push({
       g, tail, eyes, home, mats,
       a: Math.random() * 6.28, mode: "idle",
@@ -146,7 +125,7 @@ export function updateMobs(dt) {
         s.dead = false;
         s.hp = 3;
         s.g.visible = true;
-        s.g.position.set(s.home.x, -0.02, s.home.z);
+        s.g.position.set(s.home.x, -0.12, s.home.z);
         s.eyes.forEach((e) => e.material.color.setHex(0xf0b04a));
         ripple(s.home.x, s.home.z, true);
       }
@@ -163,7 +142,7 @@ export function updateMobs(dt) {
     const dz = p.z - s.g.position.z;
     const pd = Math.hypot(dx, dz);
     // at low water the snappers doze — the dawn hour is yours
-    const hunting = P.swim && pd < 24 && !G.dead && !W.lowWater;
+    const hunting = P.swim && pd < 24 + W.wet * 10 && !G.dead && !W.lowWater; // rain makes them bold
 
     if (W.lowWater) {
       if (s.mode !== "asleep") {
@@ -216,7 +195,7 @@ export function updateMobs(dt) {
 
     s.g.position.x = THREE.MathUtils.clamp(s.g.position.x + s.vx * dt, -13, 13.5);
     s.g.position.z += s.vz * dt;
-    s.g.position.y = -0.02 + Math.sin(W.time * 1.3 + s.a) * 0.02;
+    s.g.position.y = (W.waterMesh ? W.waterMesh.position.y : 0) - 0.12 + Math.sin(W.time * 1.3 + s.a) * 0.025;
     if (Math.hypot(s.vx, s.vz) > 0.1) {
       s.g.rotation.y = Math.atan2(s.vx, s.vz);
     }
@@ -242,30 +221,30 @@ export const GOAT = { g: null, home: { x: -13.5, z: 85 }, bleat: 0 };
 
 export function initGoat() {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.42, 0.85), mat(0xf2ead8));
+  const body = new THREE.Mesh(rb(0.55, 0.42, 0.85), mat(0xf2ead8));
   body.position.y = 0.55;
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.32, 0.34), mat(0xf2ead8));
+  const head = new THREE.Mesh(rb(0.3, 0.32, 0.34), mat(0xf2ead8));
   head.position.set(0, 0.86, 0.5);
   for (const dxh of [-0.09, 0.09]) {
     const horn = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.2, 4), mat(0xd9c49a));
     horn.position.set(dxh, 1.06, 0.42);
     horn.rotation.x = -0.4;
     g.add(horn);
-    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.06, 0.02), mat(0x2a2118));
+    const eye = new THREE.Mesh(rb(0.04, 0.06, 0.02), mat(0x2a2118));
     eye.position.set(dxh * 1.4, 0.9, 0.68);
     g.add(eye);
   }
-  const beard = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.08), mat(0xd9c49a));
+  const beard = new THREE.Mesh(rb(0.08, 0.14, 0.08), mat(0xd9c49a));
   beard.position.set(0, 0.68, 0.6);
   const legs = [];
   for (const [lx, lz] of [[-0.18, 0.3], [0.18, 0.3], [-0.18, -0.3], [0.18, -0.3]]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.36, 0.12), mat(0xe0d4bc));
+    const leg = new THREE.Mesh(rb(0.12, 0.36, 0.12), mat(0xe0d4bc));
     leg.geometry.translate(0, -0.18, 0);
     leg.position.set(lx, 0.36, lz);
     g.add(leg);
     legs.push(leg);
   }
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.06), mat(0xf2ead8));
+  const tail = new THREE.Mesh(rb(0.08, 0.16, 0.06), mat(0xf2ead8));
   tail.position.set(0, 0.62, -0.46);
   g.add(body, head, beard, tail);
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });

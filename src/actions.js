@@ -414,7 +414,7 @@ export function updateActions(dt) {
           b.position.set(t.point.x, 0.02, t.point.z);
           b.visible = true;
         }
-        fishT += dt;
+        fishT += dt * (1 + W.wet); // rain: fish bite faster
         G.swinging = true;
         b.position.y = 0.02 + Math.sin(fishT * 5) * 0.03 - (fishT / fishNeed > 0.7 ? 0.06 : 0);
         if (fishT >= fishNeed) {

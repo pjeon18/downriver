@@ -18,6 +18,9 @@ const { initNet, updateNet } = net;
 import { initHud, updateHud, toast, banner, toggleHints } from "./hud.js";
 import { initJournal, toggleJournal, closeJournal } from "./journal.js";
 import { initDebug } from "./debug.js";
+import { initRender, renderFrame, resizeRender } from "./render.js";
+import { initWeather, updateWeather, setRain, WX } from "./weather.js";
+import * as menu from "./menu.js";
 
 G.pressed = {};
 G.clicked = false;
@@ -30,7 +33,10 @@ const hadSave = load();
 // starting supplies count as discoveries too
 for (const k of Object.keys(G.inv)) if (G.inv[k] > 0) G.learned.add("i:" + k);
 initWorld(document.getElementById("app"));
+initRender(W.renderer, W.scene, W.camera);
+addEventListener("resize", resizeRender);
 initSky();
+initWeather();
 initLife();
 initMobs();
 mobs.initGoat();
@@ -40,16 +46,17 @@ initHud();
 initJournal();
 initNet();
 initDebug();
+menu.initMenu(hadSave);
+menu.openTitle();
 
-if (!hadSave) {
-  setTimeout(() => banner("DOWNRIVER", "THE RIVER ONLY FLOWS ONE WAY"), 600);
-} else if (G.timers.length) {
+if (hadSave && G.timers.length) {
   toast("WELCOME BACK — THE QUEUE KEPT WORKING");
 }
 
 // ---------------- input ----------------
 addEventListener("keydown", (e) => {
   if (e.repeat) return;
+  if (G.menu) return;
   G.keys[e.code] = true;
   G.pressed[e.code] = true;
   if (e.code === "KeyC") G.mode = G.mode === "wall" ? "travel" : "wall";
@@ -58,7 +65,13 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyH") toggleHints();
   if (e.code === "KeyE") G.invOpen = !G.invOpen;
   if (e.code === "KeyJ") toggleJournal();
-  if (e.code === "Escape") { G.invOpen = false; closeJournal(); if (G.mode === "view") G.mode = "travel"; }
+  if (e.code === "Escape" && !G.menu) {
+    // peel back one layer at a time; with nothing open, pause
+    if (G.invOpen) G.invOpen = false;
+    else if (G.journalOpen) closeJournal();
+    else if (G.mode === "view") G.mode = "travel";
+    else menu.openPause();
+  }
   if (e.code.startsWith("Digit")) {
     const n = +e.code.slice(5);
     if (n >= 1 && n <= 9) G.hotbar = n - 1;
@@ -109,7 +122,7 @@ function checkCharters() {
   });
 }
 
-function tick(dt) {
+function tick(dt, draw = true) {
   // kill-beat slow-mo: a third of a second at quarter speed
   if (G.slowT > 0) {
     G.slowT -= dt;
@@ -126,17 +139,26 @@ function tick(dt) {
     nodeClock = 1;
   }
 
-  updateActions(dt);
-  updatePlayer(dt);
+  const live = !G.menu;
+  if (live) {
+    updateActions(dt);
+    updatePlayer(dt);
+  } else {
+    G.tip = null;
+    menu.menuCamera(dt);
+  }
   updateWorld(dt);
+  updateWeather(dt);
   updateSky(dt);
   updateLife(dt);
-  updateMobs(dt);
-  updateBoss(dt);
+  if (live) {
+    updateMobs(dt);
+    updateBoss(dt);
+  }
   updateNet(dt);
   updateHud(dt);
 
-  W.renderer.render(W.scene, W.camera);
+  if (draw) renderFrame(W.nightFactor, W.wet);
 
   G.pressed = {};
   G.clicked = false;
@@ -162,9 +184,9 @@ if (import.meta.env.DEV) {
     // step(n, dt): advance the sim manually — for testing while the tab is
     // backgrounded (RAF paused). last is resynced so resuming RAF doesn't jump.
     window.DR = {
-      G, W, THREE, P, net, mobs, boss,
+      G, W, THREE, P, net, mobs, boss, setRain, WX, menu,
       step(n = 1, dt = 1 / 60) {
-        for (let i = 0; i < n; i++) tick(dt);
+        for (let i = 0; i < n; i++) tick(dt, i === n - 1);
         last = performance.now();
       },
     };

@@ -1,5 +1,59 @@
 # DOWNRIVER — prototype validation
 
+## Art & mechanics overhaul (2026-10-18)
+Verified in the dev build at 1280×800 with deterministic sim-stepping plus
+screenshots at day / dawn low-water / golden hour / night / rain.
+- [x] Render pipeline: HDR multisampled target → GTAO → bloom → ACES →
+      warm split-tone grade + feathered vignette. Quality tiers Low / Medium /
+      High (pause → Settings), persisted per browser. ~8.7 ms/frame on High,
+      ~1,500 draw calls across shadow + main + AO passes (was 2,341 before baking)
+- [x] Canyon walls rebuilt as sculpted terraced meshes (benches, buttresses,
+      rolled rims) with a shared world-space strata shader: bedded sediment
+      palette, cross-bedding lines, desert-varnish streaks, vertical joints,
+      lichen, dusty ledge tops, wet waterline that follows the dawn water level.
+      The build band keeps one box per cell (carving still removes exactly one)
+      and blends into the sculpted face above it
+- [x] Bug found + fixed: strata palette was written as linear values into an
+      sRGB-tagged texture (double gamma → crushed crimson walls)
+- [x] River: custom shader — deep/shallow depth colour, downstream flow noise,
+      lace foam at walls and banks, foam streaks, fresnel sky tint, sun glints,
+      rain pocks, moonlit night tint
+- [x] Shores are shaped sand spits (meadow/dust/wet-sand vertex paint) instead
+      of slabs; rocky ledges; shingle bars with pebble scatter; columnar-basalt
+      fin (hex prisms per cell); talus boulders at the far wall's foot
+- [x] Flora: cottonwoods with bent trunks, limbs and three canopy tiers (~1/3
+      autumn gold); bushes; instanced wind-blown grass meadows; wildflower
+      clusters; rim junipers; hanging gardens (seeps) on the far wall; light
+      shafts; rebuilt clouds; sky dome with sun disc, horizon haze, star band
+- [x] Explorer remodelled: rounded forms, vest, belt buckle, red scarf that
+      trails with speed, straw hat with accent band, real face (eyes with
+      glints, blush, nose), boots, pack with bedroll + pot; pickaxe in hand,
+      sling appears when aiming
+- [x] Snappers and the River Maw rebuilt on one creature kit (ridged shell,
+      keel spikes, hooked beak, amber eyes, spiked tail); the Maw keeps a hinged
+      jaw + teeth for its beached weak window. Full boss kill re-verified
+- [x] Builds re-arted: plank platforms with joists, braces, lashings and iron
+      pins; lashed ladders; stairs with stringers and rope rail; torches with
+      soft flame sprites (old ones rendered as hard squares); tent + campfire
+      (campfires join the shared fire-light pool); workbench; tilled plots;
+      petroglyph shrines; crates/barrels/rope coils
+- [x] Occluders: line-of-sight blockers go glassy, objects the lens is inside
+      fade out entirely (was broken by shared materials; now per-object clones)
+- [x] Rain weather: shader rain, overcast sky/fog, wet rock + water, crops grow
+      2×, fish bite faster, snappers hunt wider, food drains faster; rainbow
+      after daytime storms; weather syncs to co-op peers
+- [x] Title screen (crane shot down the canyon, Continue / New Journey with
+      confirm / Play with a friend / Settings), pause menu on Esc (layered:
+      stash → journal → painting view → pause), settings (graphics, camera
+      shake). First-run control labels now start their 16 s timer when the
+      title closes
+- [x] Bugs found + fixed in testing: sprite raycast crash in the occluder ray
+      (no camera set); build grid showing under menus; lens-smudge mote sprites
+- [x] Core-verb regression on the new geometry: chop +3, carve +2, platform,
+      ladders + climb, fishing +1, basalt tunnel, boss kill — all pass
+- [x] `npm run build` passes
+
+
 ## Journal, dawn, goat, bottles round (2026-08-08, sixth pass)
 - [x] FIELD JOURNAL (J): 31 entries across materials/wildlife/fieldcraft/
       builds, flavor text, ??? for undiscovered, live count — driven by the

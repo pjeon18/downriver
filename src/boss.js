@@ -8,13 +8,14 @@ import { P, damage } from "./player.js";
 import { ripple } from "./life.js";
 import { toast, banner } from "./hud.js";
 import { broadcastEdit } from "./net.js";
+import { makeSnapper } from "./art/creatures.js";
 
 const ARENA = { z0: 286, z1: 308, cx: 2, cz: 296 };
 export const MAW = { on: false, hp: 14, max: 14, phase: "dormant", t: 0 };
 export function bossPos() { return g ? g.position : null; }
 
 const mat = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
-let g = null, jaw = null, eyes = [], mats = [];
+let g = null, jaw = null, eyes = [], mats = [], bossTail = null;
 let flashT = 0, cycle = 0;
 let telegraphTarget = new THREE.Vector3();
 let lungeFrom = new THREE.Vector3(), lungeTo = new THREE.Vector3();
@@ -23,43 +24,35 @@ const blobs = [];
 export function initBoss() {
   G.boss = MAW;
   if (G.maw.dead) return;
-  g = new THREE.Group();
-
-  const body = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.85, 4.4), mat(0x39493d, { flatShading: true }));
-  body.position.set(0, 0.1, -0.6);
-  const snout = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.5, 2.4), mat(0x41544a, { flatShading: true }));
-  snout.position.set(0, 0.28, 2.2);
-  const jawGeo = new THREE.BoxGeometry(1.32, 0.3, 2.3);
-  jawGeo.translate(0, -0.1, 1.15); // hinge at the back of the mouth
-  jaw = new THREE.Mesh(jawGeo, mat(0x2f3d34, { flatShading: true }));
-  jaw.position.set(0, 0.05, 1.05);
-  const gullet = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.3, 1.6), mat(0x8a2a20));
-  gullet.position.set(0, 0.12, 2.2);
-  for (const dz of [0.6, 1.1, 1.6]) { // teeth
-    for (const dx of [-0.55, 0.55]) {
-      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.24, 4), mat(0xfff6e2));
-      tooth.rotation.x = Math.PI;
-      tooth.position.set(dx, 0.08, dz + 1);
-      g.add(tooth);
+  // the Maw is a snapper grown ancient: same kit, three times the size,
+  // plus a hinged lower jaw that drops open when it beaches
+  const S = makeSnapper(3.1, 77);
+  g = S.g;
+  eyes.push(...S.eyes);
+  mats.push(...S.mats);
+  bossTail = S.tail;
+  const jawMat = new THREE.MeshStandardMaterial({ color: 0x2d3523, roughness: 0.6, flatShading: true });
+  mats.push(jawMat);
+  const jawGeo = new THREE.BoxGeometry(0.42, 0.09, 0.62);
+  jawGeo.translate(0, -0.04, 0.31); // hinge at the back of the mouth
+  jaw = new THREE.Mesh(jawGeo, jawMat);
+  jaw.position.set(0, -0.09, 0.84);
+  jaw.castShadow = true;
+  const toothMat = new THREE.MeshStandardMaterial({ color: 0xf4ead2, roughness: 0.4 });
+  for (let i = 0; i < 4; i++) {
+    for (const dx of [-0.17, 0.17]) {
+      const lower = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.07, 4), toothMat);
+      lower.position.set(dx, 0.03, 0.12 + i * 0.13);
+      jaw.add(lower);
+      const upper = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.07, 4), toothMat);
+      upper.rotation.x = Math.PI;
+      upper.position.set(dx, -0.07, 0.95 + i * 0.13);
+      g.add(upper);
     }
   }
-  for (const dx of [-0.42, 0.42]) {
-    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.1), new THREE.MeshBasicMaterial({ color: 0xf0b04a }));
-    eye.position.set(dx, 0.6, 1.4);
-    g.add(eye);
-    eyes.push(eye);
-  }
-  for (let i = 0; i < 3; i++) { // back ridges
-    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.7, 4), mat(0x2f3d34, { flatShading: true }));
-    fin.position.set(0, 0.6, -0.4 - i * 1.1);
-    fin.rotation.x = -0.3;
-    g.add(fin);
-  }
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.4, 2.2), mat(0x39493d, { flatShading: true }));
-  tail.geometry.translate(0, 0, -1.1);
-  tail.position.set(0, 0, -2.6);
-  g.add(body, snout, jaw, gullet, tail);
-  g.traverse((o) => { if (o.isMesh && o.material.emissive) { o.castShadow = true; mats.push(o.material); } });
+  const gullet = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.04, 0.5), new THREE.MeshBasicMaterial({ color: 0x8a2a20 }));
+  gullet.position.set(0, -0.08, 1.12);
+  g.add(jaw, gullet);
   g.position.set(ARENA.cx, -0.35, ARENA.cz);
   W.scene.add(g);
 
@@ -78,7 +71,7 @@ function setPhase(ph, t = 0) {
 }
 
 function mouthPos(out) {
-  return out.set(0, 0.2, 2.4).applyMatrix4(g.matrixWorld);
+  return out.set(0, -0.05, 1.15).applyMatrix4(g.matrixWorld);
 }
 
 const tmpV = new THREE.Vector3();
@@ -167,6 +160,7 @@ export function updateBoss(dt) {
 
   MAW.on = Math.abs(p.z - ARENA.cz) < 30;
   MAW.t += dt;
+  if (bossTail) bossTail.rotation.y = Math.sin(W.time * (MAW.phase === "lunge" ? 9 : 2.2)) * 0.35;
 
   if (MAW.phase === "patrol") {
     const px = ARENA.cx + Math.sin(MAW.t * 0.55) * 5;

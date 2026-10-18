@@ -297,6 +297,20 @@ hemisphere light, no outlines, no shadows-as-focus. The explorer is a small
 cream-and-dark figure with one orange accent (backpack). Each stage/biome swaps the
 strata palette (red rock → grey gorge → golden delta) so progress is legible in color.
 
+## 10b. Art direction (2026-10 overhaul)
+
+Faceted low-poly, painted light. One formation: every rock surface shares a
+world-space strata shader so sediment beds run continuously across walls,
+ledges, the build band and carved alcoves. Warm peach sandstone in sun,
+oxblood at the waterline, cream caps at the rim; turquoise shallows over a
+deep teal channel; olive and autumn-gold cottonwoods. Light does the
+storytelling: dusty shafts by day, campfires and torches by night, overcast
+grey in rain. The pipeline adds ambient occlusion, a restrained bloom and a
+warm split-tone grade — no outlines, no film grain, no chromatic gimmicks.
+Readability rules: the explorer is never hidden (occluders ghost out), threats
+read by silhouette (spiked shells breaking the surface), and the build grid
+appears only in wall view.
+
 ## 11. Prototype scope (what's built in this repo)
 
 Stage 1 + Stage 2 complete and playable, single-player:

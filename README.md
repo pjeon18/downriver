@@ -34,6 +34,7 @@ Pickaxe II, finish craft timers, teleport between landings, reset the world.
 | E | expand the stash panel (materials, craft queue; click berries/fish to eat) |
 | F | rest at a camp · craft at a workbench · read a shrine |
 | H | fold / unfold the controls panel |
+| Esc | close the open panel, or pause (settings: graphics quality, camera shake) |
 
 **Co-op:** the CO-OP button mints a room code into the URL and copies the
 invite link — friends who open it appear in your canyon (own pack color), all

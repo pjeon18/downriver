@@ -69,6 +69,13 @@ export function initHud() {
     toggleHints();
   });
   syncGuide(); // labels show with the opening controls (first-boot teaching)
+}
+
+// the first-run labels fold away 16 s after the player actually starts playing
+let hintsTimer = false;
+export function startHintsTimer() {
+  if (hintsTimer) return;
+  hintsTimer = true;
   setTimeout(() => {
     if (!hintsTouched) {
       els.hints.classList.add("collapsed");

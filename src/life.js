@@ -4,13 +4,33 @@ import * as THREE from "three";
 import { K, G } from "./game.js";
 import { W, spawnBurst } from "./world.js";
 import { SKY } from "./sky.js";
+import { bake } from "./art/bake.js";
+import { vcMaterial } from "./art/materials.js";
+const flowerMat = vcMaterial({ roughness: 0.75 });
+
+// soft round dot for motes and fireflies (an untextured sprite is a hard square)
+let dotTex = null;
+function dot() {
+  if (dotTex) return dotTex;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 32;
+  const cx = cv.getContext("2d");
+  const g = cx.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, "rgba(255,255,255,1)");
+  g.addColorStop(0.35, "rgba(255,255,255,0.6)");
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  cx.fillStyle = g;
+  cx.fillRect(0, 0, 32, 32);
+  dotTex = new THREE.CanvasTexture(cv);
+  return dotTex;
+}
 
 const L = { birds: [], fish: [], reeds: [], grass: [], flies: [], motes: [], butterflies: [], ripples: [], time: 0 };
 
 let s = 21;
 function rnd() { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }
 
-const mat = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
+const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.82, ...o });
 
 // ---------------------------------------------------------------- builders
 function buildBirds() {
@@ -94,43 +114,41 @@ function buildFlora() {
         reed.castShadow = true;
         cluster.add(reed);
       }
-      cluster.userData.phase = rnd() * 6.28;
-      W.scene.add(cluster);
-      L.reeds.push(cluster);
+      const reeds = bake(cluster, flowerMat);
+      reeds.castShadow = true;
+      reeds.userData.phase = rnd() * 6.28;
+      W.scene.add(reeds);
+      L.reeds.push(reeds);
     }
-    // grass tufts + flowers on the bank
-    const tuftGeo = new THREE.PlaneGeometry(0.3, 0.24);
-    tuftGeo.translate(0, 0.12, 0);
-    const tuftMats = [mat(0x93a05a, { side: THREE.DoubleSide }), mat(0x7b8f4a, { side: THREE.DoubleSide }), mat(0xa8a95e, { side: THREE.DoubleSide })];
-    for (let i = 0; i < 26; i++) {
-      const t = new THREE.Group();
-      const a = new THREE.Mesh(tuftGeo, tuftMats[i % 3]);
-      const b = new THREE.Mesh(tuftGeo, tuftMats[(i + 1) % 3]);
-      b.rotation.y = Math.PI / 2;
-      t.add(a, b);
-      t.position.set(-9 - rnd() * 5.4, K.BANK_TOP, Ld.z0 + 1.5 + rnd() * (Ld.z1 - Ld.z0 - 3));
-      t.rotation.y = rnd() * 3;
-      t.userData.phase = rnd() * 6.28;
-      W.scene.add(t);
-      L.grass.push(t);
-    }
-    for (let i = 0; i < 6; i++) {
+    // wildflower clusters in the meadow: globemallow, primrose, penstemon
+    const FLOWER = [0xf08a3c, 0xfff1d6, 0xd2463a, 0xf3c24b];
+    const stemMat = mat(0x6f8248);
+    for (let i = 0; i < 16; i++) {
       const f = new THREE.Group();
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.3, 4), mat(0x6f8248));
-      stem.position.y = 0.15;
-      const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.055), mat(i % 2 ? 0xf2e3c2 : 0xc96f5a));
-      head.position.y = 0.32;
-      f.add(stem, head);
-      f.position.set(-9.5 - rnd() * 4.4, K.BANK_TOP, Ld.z0 + 2 + rnd() * (Ld.z1 - Ld.z0 - 4));
-      f.userData.phase = rnd() * 6.28;
-      W.scene.add(f);
-      L.grass.push(f);
+      const col = FLOWER[i % FLOWER.length];
+      const petal = new THREE.MeshStandardMaterial({ color: col, roughness: 0.7, emissive: col, emissiveIntensity: 0.06 });
+      const n = 3 + Math.floor(rnd() * 4);
+      for (let k = 0; k < n; k++) {
+        const h = 0.22 + rnd() * 0.22;
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, h, 4), stemMat);
+        const ox = (rnd() - 0.5) * 0.35, oz = (rnd() - 0.5) * 0.35;
+        stem.position.set(ox, h / 2, oz);
+        const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.045, 0), petal);
+        head.scale.set(1.3, 0.55, 1.3);
+        head.position.set(ox, h, oz);
+        f.add(stem, head);
+      }
+      f.position.set(-9.4 - rnd() * 4.8, K.BANK_TOP - 0.02, Ld.z0 + 2 + rnd() * (Ld.z1 - Ld.z0 - 4));
+      const fm = bake(f, flowerMat);
+      fm.userData.phase = rnd() * 6.28;
+      W.scene.add(fm);
+      L.grass.push(fm);
     }
   }
 }
 
 function buildFireflies() {
-  const m = new THREE.SpriteMaterial({ color: 0xffdf8a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const m = new THREE.SpriteMaterial({ map: dot(), color: 0xffdf8a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
   for (let i = 0; i < 26; i++) {
     const sp = new THREE.Sprite(m.clone());
     sp.scale.setScalar(0.16);
@@ -145,7 +163,7 @@ function buildFireflies() {
 }
 
 function buildMotes() {
-  const m = new THREE.SpriteMaterial({ color: 0xfff4dd, transparent: true, opacity: 0.14, depthWrite: false });
+  const m = new THREE.SpriteMaterial({ map: dot(), color: 0xfff4dd, transparent: true, opacity: 0.14, depthWrite: false, blending: THREE.AdditiveBlending });
   for (let i = 0; i < 30; i++) {
     const sp = new THREE.Sprite(m.clone());
     sp.scale.setScalar(0.08 + rnd() * 0.08);
@@ -346,7 +364,7 @@ export function updateLife(dt) {
     sp.position.z += 0.5 * dt;
     sp.position.y += Math.sin(t * 0.6 + sp.userData.phase) * 0.1 * dt;
     if (sp.position.z > 385) sp.position.z = -4;
-    sp.material.opacity = 0.15 * SKY.dayness;
+    sp.material.opacity = 0.22 * SKY.dayness * (1 - W.wet); // dust settles in the rain
   }
 
   // driftwood — free wood, if you catch it before it's gone

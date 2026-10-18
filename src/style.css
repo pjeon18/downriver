@@ -319,3 +319,56 @@ body::after {
   letter-spacing: 0.08em; cursor: pointer; text-align: left;
 }
 .dbg-panel button:hover { border-color: var(--accent); }
+
+/* ---- title / pause menu ---- */
+.menu { position: fixed; inset: 0; z-index: 60; display: none; pointer-events: none; }
+.menu.open { display: block; pointer-events: auto; }
+.menu-veil {
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(40, 20, 8, 0.55) 0%, rgba(40, 20, 8, 0.25) 38%, rgba(40, 20, 8, 0) 62%);
+}
+.menu:not(.is-title) .menu-veil { background: rgba(30, 16, 6, 0.45); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.menu-brand { position: absolute; left: 7vw; top: 16vh; display: none; }
+.menu.is-title .menu-brand { display: block; animation: brandIn 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.menu-title {
+  font-size: clamp(52px, 8.4vw, 118px); font-weight: 700; letter-spacing: 0.12em; line-height: 0.9;
+  color: #fff3dc; -webkit-text-stroke: 10px rgba(46, 24, 10, 0.88); paint-order: stroke fill;
+  text-shadow: 0 6px 0 rgba(46, 24, 10, 0.55), 0 18px 40px rgba(40, 18, 4, 0.35);
+}
+.menu-tag {
+  margin-top: 16px; margin-left: 6px; font-size: clamp(14px, 1.5vw, 19px); letter-spacing: 0.32em;
+  color: #ffd08a; -webkit-text-stroke: 4px rgba(46, 24, 10, 0.8); paint-order: stroke fill;
+}
+@keyframes brandIn { from { opacity: 0; transform: translateY(18px); letter-spacing: 0.2em; } }
+.menu-sub {
+  position: absolute; left: 7vw; top: 50vh; transform: translateY(-74px);
+  font-size: 15px; letter-spacing: 0.3em; color: #ffd08a;
+  -webkit-text-stroke: 4px rgba(46, 24, 10, 0.8); paint-order: stroke fill;
+}
+.menu.is-title .menu-sub { top: auto; bottom: calc(14vh + 230px); transform: none; }
+.menu-list { position: absolute; left: 7vw; top: 50vh; transform: translateY(-40px); display: flex; flex-direction: column; gap: 6px; }
+.menu.is-title .menu-list { top: auto; bottom: 14vh; transform: none; }
+.menu-item {
+  display: flex; align-items: center; gap: 14px; background: none; border: none; cursor: pointer; text-align: left;
+  font-family: var(--round); font-weight: 700; font-size: clamp(20px, 2.1vw, 28px); letter-spacing: 0.08em;
+  color: rgba(255, 243, 220, 0.72); -webkit-text-stroke: 6px rgba(46, 24, 10, 0.85); paint-order: stroke fill;
+  padding: 4px 0; transition: color 160ms ease, transform 220ms cubic-bezier(0.34, 1.5, 0.64, 1);
+}
+.menu-item b { color: #ffd08a; }
+.menu-item.small { font-size: clamp(15px, 1.4vw, 19px); margin-top: 10px; }
+.menu-item.on { color: #fff6e6; transform: translateX(10px); }
+.mi-dot {
+  width: 12px; height: 12px; border-radius: 50%; background: var(--accent); flex: none;
+  box-shadow: 0 0 0 3px rgba(46, 24, 10, 0.85), 0 0 14px rgba(255, 122, 41, 0.7);
+  opacity: 0; transform: scale(0.4); transition: opacity 160ms ease, transform 220ms cubic-bezier(0.34, 1.6, 0.64, 1);
+}
+.menu-item.on .mi-dot { opacity: 1; transform: scale(1); }
+.menu-foot {
+  position: absolute; left: 7vw; bottom: 5vh; font-size: 11px; letter-spacing: 0.18em;
+  color: rgba(255, 243, 220, 0.75); -webkit-text-stroke: 3px rgba(46, 24, 10, 0.75); paint-order: stroke fill;
+}
+body.in-menu .hud, body.in-menu .hotbar-wrap, body.in-menu .hotbar-label, body.in-menu .coop-btn,
+body.in-menu .cursor-tip, body.in-menu .toasts, body.in-menu .boss, body.in-menu .reticle, body.in-menu .ui-guide {
+  opacity: 0 !important; pointer-events: none !important; transition: opacity 300ms ease;
+}
+.hud, .hotbar-wrap, .coop-btn { transition: opacity 400ms ease; }
